@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   API_URL,
+  actualizarCliente,
   cambiarEstadoCita,
+  actualizarCita,
   crearCita,
   crearCliente,
   obtenerAgenda,
@@ -36,6 +38,13 @@ const servicio = reactive({
 const citaSeleccionada = ref(null)
 const servicioDeCita = ref(null)
 const mostrarFormularioServicio = ref(false)
+
+// Modales de cliente (agregar/editar) y de cita
+const mostrarModalCliente = ref(false)
+const mostrarModalCita = ref(false)
+const clienteEditando = ref(null)
+const busquedaClientes = ref('')
+const citaEditando = ref(null)
 
 // --- Vistas: agenda por día e historial de servicios ---
 const vista = ref('agenda')
@@ -192,7 +201,7 @@ function irAHoy() {
 
 function agendarEsteDia() {
   nuevaCita.fecha = diaSeleccionado.value
-  document.getElementById('seccion-cita')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  abrirNuevaCita()
 }
 
 // --- Historial ---
@@ -240,19 +249,72 @@ function cambiarVista(nuevaVista) {
   vista.value = nuevaVista
   if (nuevaVista === 'historial') {
     cargarServicios()
-  } else {
+  } else if (nuevaVista === 'agenda') {
     nextTick(() => scrollStripAlDia('auto'))
   }
 }
+
+function normalizarTexto(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+const clientesFiltrados = computed(() => {
+  const q = normalizarTexto(busquedaClientes.value.trim())
+  if (!q) return clientes.value
+  return clientes.value.filter((c) =>
+    [c.nombre, c.domicilio, c.telefono].some((v) => normalizarTexto(v).includes(q)),
+  )
+})
 
 function mostrarMensaje(tipo, texto) {
   mensaje.value = { tipo, texto }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function abrirNuevoCliente() {
+  clienteEditando.value = null
+  nuevoCliente.nombre = ''
+  nuevoCliente.domicilio = ''
+  nuevoCliente.telefono = ''
+  mostrarModalCliente.value = true
+}
+
+function abrirEditarCliente(cliente) {
+  clienteEditando.value = cliente
+  nuevoCliente.nombre = cliente.nombre || ''
+  nuevoCliente.domicilio = cliente.domicilio || ''
+  nuevoCliente.telefono = cliente.telefono || ''
+  mostrarModalCliente.value = true
+}
+
+function cerrarModalCliente() {
+  mostrarModalCliente.value = false
+  clienteEditando.value = null
+}
+
+function abrirNuevaCita() {
+  citaEditando.value = null
+  mostrarModalCita.value = true
+}
+
+function cerrarModalCita() {
+  mostrarModalCita.value = false
+  citaEditando.value = null
+}
+
+function abrirEditarCita() {
+  if (!citaSeleccionada.value) return
+  citaEditando.value = citaSeleccionada.value
+  nuevaCita.id_cliente = citaSeleccionada.value.id_cliente
+  nuevaCita.fecha = citaSeleccionada.value.fecha
+  nuevaCita.hora = citaSeleccionada.value.hora
+  cerrarModal()
+  mostrarModalCita.value = true
+}
+
 function agendarCliente(id) {
   nuevaCita.id_cliente = id
-  document.getElementById('seccion-cita')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  abrirNuevaCita()
 }
 
 async function cargarTodo() {
@@ -280,20 +342,26 @@ async function cargarTodo() {
   cargando.value = false
 }
 
-async function agregarCliente() {
+async function guardarCliente() {
   guardandoCliente.value = true
+  const datos = {
+    nombre: nuevoCliente.nombre.trim(),
+    domicilio: nuevoCliente.domicilio.trim() || null,
+    telefono: nuevoCliente.telefono.trim() || null,
+  }
   try {
-    const creado = await crearCliente({
-      nombre: nuevoCliente.nombre.trim(),
-      domicilio: nuevoCliente.domicilio.trim() || null,
-      telefono: nuevoCliente.telefono.trim() || null,
-    })
-    nuevoCliente.nombre = ''
-    nuevoCliente.domicilio = ''
-    nuevoCliente.telefono = ''
-    clientes.value = await obtenerClientes()
-    nuevaCita.id_cliente = creado.id
-    mostrarMensaje('ok', `Cliente "${creado.nombre}" agregado. Ya puedes agendar su cita.`)
+    if (clienteEditando.value) {
+      const actualizado = await actualizarCliente(clienteEditando.value.id, datos)
+      clientes.value = await obtenerClientes()
+      cerrarModalCliente()
+      mostrarMensaje('ok', `Cliente "${actualizado.nombre}" actualizado.`)
+    } else {
+      const creado = await crearCliente(datos)
+      clientes.value = await obtenerClientes()
+      nuevaCita.id_cliente = creado.id
+      cerrarModalCliente()
+      mostrarMensaje('ok', `Cliente "${creado.nombre}" agregado. Ya puedes agendar su cita.`)
+    }
   } catch (e) {
     mostrarMensaje('error', e.message)
   } finally {
@@ -304,14 +372,26 @@ async function agregarCliente() {
 async function confirmarCita() {
   guardandoCita.value = true
   try {
-    await crearCita({
+    const datos = {
       id_cliente: Number(nuevaCita.id_cliente),
       fecha: nuevaCita.fecha,
       hora: nuevaCita.hora,
-    })
-    diaSeleccionado.value = nuevaCita.fecha
-    agenda.value = await obtenerAgenda()
-    mostrarMensaje('ok', 'Cita agregada a la agenda.')
+    }
+    if (citaEditando.value) {
+      await actualizarCita(citaEditando.value.id, datos)
+      diaSeleccionado.value = nuevaCita.fecha
+      agenda.value = await obtenerAgenda()
+      cerrarModalCita()
+      vista.value = 'agenda'
+      mostrarMensaje('ok', 'Cita actualizada.')
+    } else {
+      await crearCita(datos)
+      diaSeleccionado.value = nuevaCita.fecha
+      agenda.value = await obtenerAgenda()
+      cerrarModalCita()
+      vista.value = 'agenda'
+      mostrarMensaje('ok', 'Cita agregada a la agenda.')
+    }
   } catch (e) {
     mostrarMensaje('error', e.message)
   } finally {
@@ -385,7 +465,11 @@ async function cancelarCita() {
 }
 
 function alPulsarTecla(evento) {
-  if (evento.key === 'Escape') cerrarModal()
+  if (evento.key === 'Escape') {
+    cerrarModal()
+    cerrarModalCliente()
+    cerrarModalCita()
+  }
 }
 
 onMounted(() => {
@@ -443,6 +527,14 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
             :class="vista === 'agenda' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
             @click="cambiarVista('agenda')"
           >Agenda</button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="vista === 'clientes'"
+            class="min-h-11 rounded-full px-6 text-sm font-bold transition"
+            :class="vista === 'clientes' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
+            @click="cambiarVista('clientes')"
+          >Clientes</button>
           <button
             type="button"
             role="tab"
@@ -555,86 +647,68 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
           </ul>
         </section>
 
-        <div class="grid gap-4 sm:gap-6 lg:grid-cols-2">
-          <section id="seccion-clientes" class="card scroll-mt-4 sm:scroll-mt-24">
-            <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-primary-900">
-              <span class="size-2.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true"></span>Agregar cliente
-            </h2>
-            <form class="space-y-3.5" @submit.prevent="agregarCliente">
-              <div>
-                <label class="label" for="cliente-nombre">Nombre *</label>
-                <input id="cliente-nombre" v-model="nuevoCliente.nombre" class="input" type="text" autocomplete="name" placeholder="Ej. Ana Pérez" required />
-              </div>
-              <div>
-                <label class="label" for="cliente-domicilio">Domicilio</label>
-                <input id="cliente-domicilio" v-model="nuevoCliente.domicilio" class="input" type="text" autocomplete="street-address" placeholder="Calle y número (opcional)" />
-              </div>
-              <div>
-                <label class="label" for="cliente-telefono">Teléfono</label>
-                <input id="cliente-telefono" v-model="nuevoCliente.telefono" class="input" type="tel" inputmode="tel" autocomplete="tel" placeholder="555-000-0000 (opcional)" />
-              </div>
-              <button type="submit" class="btn-primary w-full" :disabled="guardandoCliente">
-                {{ guardandoCliente ? 'Guardando…' : 'Agregar cliente' }}
-              </button>
-            </form>
+        <section class="card">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <button type="button" class="btn-secondary w-full" @click="abrirNuevoCliente">+ Agregar cliente</button>
+            <button type="button" class="btn-primary w-full" @click="abrirNuevaCita">+ Agregar cita</button>
+          </div>
+          <p class="mt-3 text-center text-xs text-slate-500">Agrega un cliente, agenda su cita y al tocarla registra el servicio.</p>
+        </section>
+      </template>
 
-            <h3 class="mb-1 mt-6 font-bold text-primary-900">Clientes registrados ({{ clientes.length }})</h3>
-            <ul v-if="clientes.length" class="divide-y divide-mist sm:max-h-80 sm:overflow-y-auto sm:pr-1">
-              <li v-for="cliente in clientes" :key="cliente.id" class="flex items-center justify-between gap-3 py-3">
-                <div class="min-w-0 flex-1">
-                  <p class="font-semibold text-slate-800">{{ cliente.nombre }}</p>
-                  <p class="truncate text-sm text-slate-500">{{ cliente.domicilio || 'Sin domicilio' }}</p>
-                  <a
-                    v-if="cliente.telefono"
-                    :href="`tel:${cliente.telefono}`"
-                    class="inline-flex min-h-8 items-center text-sm font-semibold text-water-700"
-                  >{{ cliente.telefono }}</a>
-                </div>
+      <template v-else-if="vista === 'clientes'">
+        <section class="card p-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
+            <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
+              <span class="size-2.5 shrink-0 rounded-full bg-aqua-dark" aria-hidden="true"></span>Clientes ({{ clientes.length }})
+            </h2>
+            <button type="button" class="btn-primary min-h-11 px-4 text-sm" @click="abrirNuevoCliente">+ Agregar</button>
+          </div>
+
+          <div class="px-4 pt-4 sm:px-5">
+            <label class="sr-only" for="buscar-cliente">Buscar cliente</label>
+            <input
+              id="buscar-cliente"
+              v-model="busquedaClientes"
+              type="search"
+              class="input"
+              placeholder="Buscar por nombre, domicilio o teléfono…"
+              autocomplete="off"
+            />
+          </div>
+
+          <p v-if="cargando" class="px-5 py-10 text-center text-sm text-slate-500">Cargando clientes…</p>
+          <div v-else-if="!clientes.length" class="px-5 py-8 text-center">
+            <p class="text-sm text-slate-500">Todavía no hay clientes.</p>
+            <button type="button" class="btn-primary mt-3.5" @click="abrirNuevoCliente">Agregar el primero</button>
+          </div>
+          <div v-else-if="!clientesFiltrados.length" class="px-5 py-8 text-center">
+            <p class="text-sm text-slate-500">Sin resultados para “{{ busquedaClientes }}”.</p>
+            <button type="button" class="btn-secondary mt-3.5" @click="busquedaClientes = ''">Limpiar búsqueda</button>
+          </div>
+          <ul v-else class="divide-y divide-mist px-4 pb-2 sm:px-5">
+            <li v-for="cliente in clientesFiltrados" :key="cliente.id" class="flex items-center justify-between gap-3 py-3.5">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-800">{{ cliente.nombre }}</p>
+                <p class="truncate text-sm text-slate-500">{{ cliente.domicilio || 'Sin domicilio' }}</p>
+                <a
+                  v-if="cliente.telefono"
+                  :href="`tel:${cliente.telefono}`"
+                  class="inline-flex min-h-8 items-center text-sm font-semibold text-water-700"
+                >{{ cliente.telefono }}</a>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  class="btn-secondary min-h-11 px-3.5 text-sm"
+                  :aria-label="`Editar contacto de ${cliente.nombre}`"
+                  @click="abrirEditarCliente(cliente)"
+                >Editar</button>
                 <button type="button" class="btn-mint" @click="agendarCliente(cliente.id)">Agendar</button>
-              </li>
-            </ul>
-            <p v-else class="text-sm text-slate-500">Todavía no hay clientes. Agrega el primero con el formulario.</p>
-          </section>
-
-          <section id="seccion-cita" class="card scroll-mt-4 sm:scroll-mt-24">
-            <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-primary-900">
-              <span class="size-2.5 shrink-0 rounded-full bg-water-500" aria-hidden="true"></span>Agregar cita
-            </h2>
-            <form class="space-y-3.5" @submit.prevent="confirmarCita">
-              <div>
-                <label class="label" for="cita-cliente">Cliente *</label>
-                <select id="cita-cliente" v-model="nuevaCita.id_cliente" class="input" required :disabled="!clientes.length">
-                  <option value="" disabled>{{ clientes.length ? 'Selecciona un cliente' : 'Sin clientes: agrega uno primero' }}</option>
-                  <option v-for="cliente in clientes" :key="cliente.id" :value="cliente.id">
-                    {{ cliente.nombre }}{{ cliente.telefono ? ` · ${cliente.telefono}` : '' }}
-                  </option>
-                </select>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="label" for="cita-fecha">Fecha *</label>
-                  <input id="cita-fecha" v-model="nuevaCita.fecha" class="input" type="date" required />
-                </div>
-                <div>
-                  <label class="label" for="cita-hora">Hora *</label>
-                  <input id="cita-hora" v-model="nuevaCita.hora" class="input" type="time" required />
-                </div>
-              </div>
-              <button type="submit" class="btn-primary w-full" :disabled="guardandoCita || !clientes.length">
-                {{ guardandoCita ? 'Guardando…' : 'Confirmar cita' }}
-              </button>
-            </form>
-
-            <div class="mt-5 rounded-2xl bg-mist p-4 text-sm text-primary-900 ring-1 ring-aqua-dark/20">
-              <p class="mb-1.5 font-bold">Cómo funciona</p>
-              <ol class="list-inside list-decimal space-y-1 text-primary-900/80">
-                <li>Elige un día en la agenda y agrega el cliente.</li>
-                <li>Confirma la cita para ese día.</li>
-                <li>Toca la cita y registra el servicio al terminar.</li>
-              </ol>
-            </div>
-          </section>
-        </div>
+            </li>
+          </ul>
+        </section>
       </template>
 
       <template v-else>
@@ -718,7 +792,7 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
       class="fixed inset-x-0 bottom-0 z-40 border-t border-mist-dark/60 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-sheet backdrop-blur sm:hidden"
       aria-label="Navegación principal"
     >
-      <div class="mx-auto grid max-w-md grid-cols-2">
+      <div class="mx-auto grid max-w-md grid-cols-3">
         <button
           type="button"
           class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
@@ -735,6 +809,19 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
         <button
           type="button"
           class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
+          :class="vista === 'clientes' ? 'text-primary-700' : 'text-slate-500'"
+          :aria-current="vista === 'clientes' ? 'page' : undefined"
+          @click="cambiarVista('clientes')"
+        >
+          <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5" /><path d="M3 20c.8-3.2 3-5 6-5s5.2 1.8 6 5" /><circle cx="17" cy="9" r="2.5" /><path d="M16 15.2c2.4.3 4 1.8 4.6 4.3" />
+          </svg>
+          Clientes
+          <span class="h-1 w-8 rounded-full" :class="vista === 'clientes' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+        </button>
+        <button
+          type="button"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
           :class="vista === 'historial' ? 'text-primary-700' : 'text-slate-500'"
           :aria-current="vista === 'historial' ? 'page' : undefined"
           @click="cambiarVista('historial')"
@@ -747,6 +834,99 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
         </button>
       </div>
     </nav>
+
+    <!-- Agregar / editar cliente: bottom-sheet en móvil, modal en escritorio -->
+    <div
+      v-if="mostrarModalCliente"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-primary-950/60 sm:items-center sm:p-4"
+      @click.self="cerrarModalCliente"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        :aria-label="clienteEditando ? 'Editar cliente' : 'Agregar cliente'"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+      >
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-mist-dark sm:hidden" aria-hidden="true"></div>
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <h2 class="pt-2 text-xl font-bold text-primary-900 sm:pt-0">{{ clienteEditando ? 'Editar cliente' : 'Agregar cliente' }}</h2>
+          <button type="button" class="icon-btn" @click="cerrarModalCliente" aria-label="Cerrar">×</button>
+        </div>
+        <form class="space-y-3.5" @submit.prevent="guardarCliente">
+          <div>
+            <label class="label" for="cliente-nombre">Nombre *</label>
+            <input id="cliente-nombre" v-model="nuevoCliente.nombre" class="input" type="text" autocomplete="name" placeholder="Ej. Ana Pérez" required />
+          </div>
+          <div>
+            <label class="label" for="cliente-domicilio">Domicilio</label>
+            <input id="cliente-domicilio" v-model="nuevoCliente.domicilio" class="input" type="text" autocomplete="street-address" placeholder="Calle y número (opcional)" />
+          </div>
+          <div>
+            <label class="label" for="cliente-telefono">Teléfono</label>
+            <input id="cliente-telefono" v-model="nuevoCliente.telefono" class="input" type="tel" inputmode="tel" autocomplete="tel" placeholder="555-000-0000 (opcional)" />
+          </div>
+          <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:gap-3">
+            <button type="button" class="btn-secondary flex-1" @click="cerrarModalCliente">Cancelar</button>
+            <button type="submit" class="btn-primary flex-1" :disabled="guardandoCliente">
+              {{ guardandoCliente ? 'Guardando…' : clienteEditando ? 'Guardar cambios' : 'Agregar cliente' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Agregar / editar cita: bottom-sheet en móvil, modal en escritorio -->
+    <div
+      v-if="mostrarModalCita"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-primary-950/60 sm:items-center sm:p-4"
+      @click.self="cerrarModalCita"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        :aria-label="citaEditando ? 'Editar cita' : 'Agregar cita'"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+      >
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-mist-dark sm:hidden" aria-hidden="true"></div>
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <h2 class="pt-2 text-xl font-bold text-primary-900 sm:pt-0">{{ citaEditando ? 'Editar cita' : 'Agregar cita' }}</h2>
+          <button type="button" class="icon-btn" @click="cerrarModalCita" aria-label="Cerrar">×</button>
+        </div>
+        <form class="space-y-3.5" @submit.prevent="confirmarCita">
+          <div>
+            <label class="label" for="cita-cliente">Cliente *</label>
+            <select id="cita-cliente" v-model="nuevaCita.id_cliente" class="input" required :disabled="!clientes.length">
+              <option value="" disabled>{{ clientes.length ? 'Selecciona un cliente' : 'Sin clientes: agrega uno primero' }}</option>
+              <option v-for="cliente in clientes" :key="cliente.id" :value="cliente.id">
+                {{ cliente.nombre }}{{ cliente.telefono ? ` · ${cliente.telefono}` : '' }}
+              </option>
+            </select>
+            <button
+              v-if="!clientes.length"
+              type="button"
+              class="flex min-h-11 items-center text-sm font-bold text-water-700"
+              @click="cerrarModalCita(); abrirNuevoCliente()"
+            >Agregar cliente primero</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="cita-fecha">Fecha *</label>
+              <input id="cita-fecha" v-model="nuevaCita.fecha" class="input" type="date" required />
+            </div>
+            <div>
+              <label class="label" for="cita-hora">Hora *</label>
+              <input id="cita-hora" v-model="nuevaCita.hora" class="input" type="time" required />
+            </div>
+          </div>
+          <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:gap-3">
+            <button type="button" class="btn-secondary flex-1" @click="cerrarModalCita">Cancelar</button>
+            <button type="submit" class="btn-primary flex-1" :disabled="guardandoCita || !clientes.length">
+              {{ guardandoCita ? 'Guardando…' : citaEditando ? 'Guardar cambios' : 'Confirmar cita' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- Detalle: bottom-sheet en móvil, modal centrado en escritorio -->
     <div
@@ -847,6 +1027,15 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
             Registrar servicio
           </button>
         </template>
+
+        <button
+          v-if="!servicioDeCita && (citaSeleccionada.estado === 'programada' || citaSeleccionada.estado === 'en_curso')"
+          type="button"
+          class="btn-secondary mt-4 w-full"
+          @click="abrirEditarCita"
+        >
+          Editar cita
+        </button>
 
         <button
           v-if="!servicioDeCita && (citaSeleccionada.estado === 'programada' || citaSeleccionada.estado === 'en_curso')"

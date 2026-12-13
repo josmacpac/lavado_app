@@ -27,10 +27,16 @@ export const obtenerClientes = () => api('/clientes')
 export const crearCliente = (cliente) =>
   api('/clientes', { method: 'POST', body: JSON.stringify(cliente) })
 
+export const actualizarCliente = (id, cliente) =>
+  api(`/clientes/${id}`, { method: 'PATCH', body: JSON.stringify(cliente) })
+
 export const obtenerAgenda = () => api('/agenda')
 
 export const crearCita = (cita) =>
   api('/agenda', { method: 'POST', body: JSON.stringify(cita) })
+
+export const actualizarCita = (id, cambios) =>
+  api(`/agenda/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) })
 
 export const cambiarEstadoCita = (id, estado) =>
   api(`/agenda/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) })
