@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    /* Fondo niebla: también tiñe el rebote de scroll en móvil. */
+    @apply bg-mist font-sans text-slate-800 antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  /* Nunca bajar de 16px en campos: evita el zoom automático de iOS. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[1.25rem] border border-mist-dark/40 bg-white p-4 shadow-card sm:p-5;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-primary-900/80;
+  }
+  .input {
+    @apply min-h-12 w-full rounded-xl border-2 border-mist-dark/60 bg-white px-3.5 text-base text-slate-800 transition placeholder:text-slate-400 focus:border-water-500 focus:outline-none focus:ring-4 focus:ring-water-500/20 disabled:bg-mist-light disabled:text-slate-400;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-water-700 px-5 text-base font-bold text-white shadow-card transition active:scale-[0.99] hover:to-water-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-aqua-dark/30 bg-mist px-5 text-base font-bold text-primary-800 transition active:scale-[0.99] hover:bg-aqua-light disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-mint {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-mint-400 px-4 text-sm font-bold text-mint-900 shadow-sm transition active:scale-95 hover:bg-mint-300;
+  }
+  .icon-btn {
+    @apply grid size-11 shrink-0 place-items-center rounded-full bg-mist text-xl font-bold leading-none text-primary-700 transition active:scale-95 hover:bg-aqua-light;
+  }
+}
+
+@layer utilities {
+  /* Strip horizontal de días: deslizable sin mostrar la barra. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
