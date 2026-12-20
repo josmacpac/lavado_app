@@ -1,3 +1,5 @@
+import { getToken, clearSession } from './auth'
+
 export const API_URL = (
   import.meta.env.VITE_API_URL ||
   // En `npm run dev` se usa el proxy de Vite (ver vite.config.js);
@@ -6,17 +8,23 @@ export const API_URL = (
 ).replace(/\/$/, '')
 
 export async function api(path, opciones = {}) {
+  const { public: esPublico = false, headers, body, ...rest } = opciones
+  const token = getToken()
+  const authHeaders = { 'Content-Type': 'application/json', ...(headers || {}) }
+  if (token && !esPublico) authHeaders.Authorization = `Bearer ${token}`
+
   let respuesta
   try {
-    respuesta = await fetch(`${API_URL}${path}`, {
-      headers: { 'Content-Type': 'application/json', ...(opciones.headers || {}) },
-      ...opciones,
-    })
+    respuesta = await fetch(`${API_URL}${path}`, { ...rest, headers: authHeaders, body })
   } catch {
     throw new Error(`No se pudo conectar con la API (${API_URL}). Revisa que esté corriendo.`)
   }
   const datos = await respuesta.json().catch(() => null)
   if (!respuesta.ok) {
+    if (respuesta.status === 401 && !esPublico && token) {
+      clearSession()
+      window.dispatchEvent(new Event('lavado:unauthorized'))
+    }
     throw new Error(datos?.error || `Error ${respuesta.status} al consumir la API`)
   }
   return datos
@@ -60,3 +68,15 @@ export const registrarServicio = (servicio) =>
 // Resumen con rango opcional de fechas (realizado_en entre desde y hasta, inclusive).
 export const obtenerResumen = (desde, hasta) =>
   api(desde && hasta ? `/resumen?desde=${desde}&hasta=${hasta}` : '/resumen')
+
+export const login = (usuario, password) =>
+  api('/login', { method: 'POST', public: true, body: JSON.stringify({ usuario, password }) })
+
+export const logout = () => api('/logout', { method: 'POST' })
+
+export const verificarSesion = () => api('/auth')
+
+export const obtenerUsuarios = () => api('/usuarios')
+
+export const crearUsuario = (datos) =>
+  api('/usuarios', { method: 'POST', body: JSON.stringify(datos) })

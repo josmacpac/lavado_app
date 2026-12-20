@@ -13,7 +13,12 @@ import {
   obtenerServicios,
   obtenerServiciosDeCita,
   registrarServicio,
+  verificarSesion,
+  logout,
 } from './api'
+import { clearSession, getToken, getUsuario, onUnauthorized } from './auth'
+import LoginView from './LoginView.vue'
+import UsuariosView from './UsuariosView.vue'
 
 const clientes = ref([])
 const agenda = ref([])
@@ -45,6 +50,11 @@ const mostrarModalCita = ref(false)
 const clienteEditando = ref(null)
 const busquedaClientes = ref('')
 const citaEditando = ref(null)
+
+const sesion = ref(getUsuario())
+const fase = ref(getToken() ? 'cargando' : 'login')
+const esAdmin = computed(() => sesion.value?.rol === 'admin')
+let offUnauthorized = null
 
 // --- Vistas: agenda por día e historial de servicios ---
 const vista = ref('agenda')
@@ -246,6 +256,9 @@ function cambiarFiltroHistorial(valor) {
 }
 
 function cambiarVista(nuevaVista) {
+  if (nuevaVista === 'usuarios' && !esAdmin.value) {
+    nuevaVista = 'agenda'
+  }
   vista.value = nuevaVista
   if (nuevaVista === 'historial') {
     cargarServicios()
@@ -472,16 +485,68 @@ function alPulsarTecla(evento) {
   }
 }
 
-onMounted(() => {
-  cargarTodo()
+async function boot() {
+  if (!getToken()) {
+    fase.value = 'login'
+    return
+  }
+  fase.value = 'cargando'
+  try {
+    const data = await verificarSesion()
+    sesion.value = data.usuario
+    fase.value = 'app'
+    await cargarTodo()
+    nextTick(() => scrollStripAlDia('auto'))
+  } catch {
+    clearSession()
+    sesion.value = null
+    fase.value = 'login'
+  }
+}
+
+async function onLogin(usuario) {
+  sesion.value = usuario
+  fase.value = 'app'
+  await cargarTodo()
   nextTick(() => scrollStripAlDia('auto'))
+}
+
+async function cerrarSesion() {
+  try {
+    await logout()
+  } catch {
+    // Si el token ya no es válido, igual limpiamos localmente.
+  }
+  clearSession()
+  sesion.value = null
+  fase.value = 'login'
+  vista.value = 'agenda'
+}
+
+onMounted(() => {
   window.addEventListener('keydown', alPulsarTecla)
+  offUnauthorized = onUnauthorized(() => {
+    sesion.value = null
+    fase.value = 'login'
+    vista.value = 'agenda'
+  })
+  boot()
 })
-onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', alPulsarTecla)
+  offUnauthorized?.()
+})
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-mist via-mist-light to-white text-slate-800">
+  <div v-if="fase === 'login'">
+    <LoginView @login="onLogin" />
+  </div>
+  <div v-else-if="fase === 'cargando'" class="grid min-h-screen place-items-center bg-mist">
+    <p class="text-sm font-semibold text-slate-500">Verificando sesión…</p>
+  </div>
+  <div v-else class="min-h-screen bg-gradient-to-b from-mist via-mist-light to-white text-slate-800">
     <header class="bg-gradient-to-r from-primary-800 via-primary-600 to-water-600 text-white shadow-card sm:sticky sm:top-0 sm:z-40">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:flex-row sm:items-center sm:justify-between sm:py-5">
         <div class="flex items-center gap-3">
@@ -501,6 +566,12 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
           <div class="min-w-0 rounded-2xl bg-white/15 px-3 py-2 text-center ring-1 ring-white/20 sm:min-w-28 sm:px-4" title="Ingresos de la semana en curso (lunes a domingo)">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-aqua">Ingresos semana</p>
             <p class="truncate text-lg font-bold leading-tight sm:text-xl">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
+          </div>
+          <div class="col-span-2 flex items-center justify-center gap-2 sm:col-auto">
+            <span class="hidden text-sm font-semibold text-white/90 sm:inline">{{ sesion?.usuario }}</span>
+            <button type="button" class="rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25" @click="cerrarSesion">
+              Salir
+            </button>
           </div>
         </div>
       </div>
@@ -535,14 +606,23 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
             :class="vista === 'clientes' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
             @click="cambiarVista('clientes')"
           >Clientes</button>
-          <button
+<button
             type="button"
             role="tab"
             :aria-selected="vista === 'historial'"
             class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'historial' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
+            :class="vista === 'historial' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow-card' : 'text-primary-800 hover:bg-mist'"
             @click="cambiarVista('historial')"
           >Historial</button>
+          <button
+            v-if="esAdmin"
+            type="button"
+            role="tab"
+            :aria-selected="vista === 'usuarios'"
+            class="min-h-11 rounded-full px-6 text-sm font-bold transition"
+            :class="vista === 'usuarios' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow-card' : 'text-primary-800 hover:bg-mist'"
+            @click="cambiarVista('usuarios')"
+          >Usuarios</button>
         </div>
       </div>
 
@@ -711,7 +791,7 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
         </section>
       </template>
 
-      <template v-else>
+      <template v-else-if="vista === 'historial'">
         <section class="card p-0 overflow-hidden">
           <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
             <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
@@ -784,6 +864,10 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
         </section>
       </template>
 
+      <template v-else-if="vista === 'usuarios' && esAdmin">
+        <UsuariosView />
+      </template>
+
       <p class="pb-2 text-center text-xs text-slate-400">API: {{ API_URL }}</p>
     </main>
 
@@ -792,7 +876,7 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
       class="fixed inset-x-0 bottom-0 z-40 border-t border-mist-dark/60 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-sheet backdrop-blur sm:hidden"
       aria-label="Navegación principal"
     >
-      <div class="mx-auto grid max-w-md grid-cols-3">
+      <div class="mx-auto grid max-w-md" :class="esAdmin ? 'grid-cols-4' : 'grid-cols-3'">
         <button
           type="button"
           class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
@@ -831,6 +915,20 @@ onUnmounted(() => window.removeEventListener('keydown', alPulsarTecla))
           </svg>
           Historial
           <span class="h-1 w-8 rounded-full" :class="vista === 'historial' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+        </button>
+        <button
+          v-if="esAdmin"
+          type="button"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
+          :class="vista === 'usuarios' ? 'text-primary-700' : 'text-slate-500'"
+          :aria-current="vista === 'usuarios' ? 'page' : undefined"
+          @click="cambiarVista('usuarios')"
+        >
+          <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" /><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5" />
+          </svg>
+          Usuarios
+          <span class="h-1 w-8 rounded-full" :class="vista === 'usuarios' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
       </div>
     </nav>
