@@ -3,12 +3,19 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --dusk-blue: #3d5a80;
+    --powder-blue: #98c1d9;
+    --light-cyan: #e0fbfc;
+    --burnt-peach: #ee6c4d;
+    --jet-black: #293241;
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
   body {
     /* Fondo niebla: también tiñe el rebote de scroll en móvil. */
-    @apply bg-mist font-sans text-slate-800 antialiased;
+    @apply bg-[#F4F7FA] font-sans text-slate-800 antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
@@ -22,25 +29,25 @@
 
 @layer components {
   .card {
-    @apply rounded-[1.25rem] border border-mist-dark/40 bg-white p-4 shadow-card sm:p-5;
+    @apply rounded-[1.25rem] border border-[#98c1d9]/50 bg-white p-4 sm:p-5;
   }
   .label {
-    @apply mb-1.5 block text-sm font-semibold text-primary-900/80;
+    @apply mb-1.5 block text-sm font-semibold text-[#3d5a80]/80;
   }
   .input {
-    @apply min-h-12 w-full rounded-xl border-2 border-mist-dark/60 bg-white px-3.5 text-base text-slate-800 transition placeholder:text-slate-400 focus:border-water-500 focus:outline-none focus:ring-4 focus:ring-water-500/20 disabled:bg-mist-light disabled:text-slate-400;
+    @apply min-h-12 w-full rounded-xl border-2 border-[#98c1d9]/50 bg-white px-3.5 text-base text-[#293241] transition placeholder:text-slate-400 focus:border-[#3d5a80] focus:outline-none focus:ring-4 focus:ring-[#3d5a80]/20 disabled:bg-[#e0fbfc]/50 disabled:text-slate-400;
   }
   .btn-primary {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-water-700 px-5 text-base font-bold text-white shadow-card transition active:scale-[0.99] hover:to-water-600 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#3d5a80] px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-aqua-dark/30 bg-mist px-5 text-base font-bold text-primary-800 transition active:scale-[0.99] hover:bg-aqua-light disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#98c1d9]/50 bg-white px-5 text-base font-bold text-[#3d5a80] transition active:scale-[0.99] hover:bg-[#e8f2f7] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-mint {
-    @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-mint-400 px-4 text-sm font-bold text-mint-900 shadow-sm transition active:scale-95 hover:bg-mint-300;
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#ee6c4d] px-4 text-sm font-bold text-white shadow-sm transition active:scale-95 hover:bg-[#e25a3c];
   }
   .icon-btn {
-    @apply grid size-11 shrink-0 place-items-center rounded-full bg-mist text-xl font-bold leading-none text-primary-700 transition active:scale-95 hover:bg-aqua-light;
+    @apply grid size-11 shrink-0 place-items-center rounded-full bg-white text-xl font-bold leading-none text-[#293241] transition active:scale-95 hover:bg-[#e0fbfc]/50;
   }
 }
 

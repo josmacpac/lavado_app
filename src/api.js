@@ -80,3 +80,25 @@ export const obtenerUsuarios = () => api('/usuarios')
 
 export const crearUsuario = (datos) =>
   api('/usuarios', { method: 'POST', body: JSON.stringify(datos) })
+
+// --- Tickets (pendientes) ---
+export const obtenerTickets = () => api('/tickets')
+
+export const crearTicket = (ticket) =>
+  api('/tickets', { method: 'POST', body: JSON.stringify(ticket) })
+
+export const obtenerTicket = (id) => api(`/tickets/${id}`)
+
+export const resolverTicket = (id, estado = 'resuelto') =>
+  api(`/tickets/${id}/resolver`, { method: 'PATCH', body: JSON.stringify({ estado }) })
+
+export const eliminarTicket = (id) =>
+  api(`/tickets/${id}`, { method: 'DELETE' })
+
+export const obtenerComentariosTicket = (id) => api(`/tickets/${id}/comments`)
+
+export const crearComentarioTicket = (id, texto) =>
+  api(`/tickets/${id}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ texto }),
+  })

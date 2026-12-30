@@ -25,6 +25,11 @@ export default {
         mint,
         aqua: { light: '#C9FAF3', DEFAULT: '#87F4E8', dark: '#2AD4C2' },
         mist: { light: '#EFFBFD', DEFAULT: '#D5F4F9', dark: '#AEE6F1' },
+        dusk: { DEFAULT: '#3d5a80', light: '#98c1d9', dark: '#293241' },
+        powder: { DEFAULT: '#98c1d9' },
+        cyan: { light: '#e0fbfc' },
+        peach: { DEFAULT: '#ee6c4d' },
+        jet: { DEFAULT: '#293241' },
         // Alias heredado: mapea las clases brand-* existentes a la nueva paleta.
         brand: {
           50: '#EFFBFD', 100: '#D5F4F9', 200: '#87F4E8', 300: '#7AD8F5', 400: '#00A9E9',

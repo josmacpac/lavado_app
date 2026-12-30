@@ -7,12 +7,19 @@ import {
   actualizarCita,
   crearCita,
   crearCliente,
+  crearTicket,
+  eliminarTicket,
   obtenerAgenda,
   obtenerClientes,
+  obtenerComentariosTicket,
   obtenerResumen,
   obtenerServicios,
   obtenerServiciosDeCita,
+  obtenerTickets,
+  obtenerTicket,
+  crearComentarioTicket,
   registrarServicio,
+  resolverTicket,
   verificarSesion,
   logout,
 } from './api'
@@ -22,14 +29,17 @@ import UsuariosView from './UsuariosView.vue'
 
 const clientes = ref([])
 const agenda = ref([])
+const tickets = ref([])
 const resumen = ref(null)
 const cargando = ref(true)
+const cargandoTickets = ref(false)
 const mensaje = ref(null)
 
 const guardandoCliente = ref(false)
 const guardandoCita = ref(false)
 const guardandoServicio = ref(false)
 const cargandoServicio = ref(false)
+const guardandoTicket = ref(false)
 
 const nuevoCliente = reactive({ nombre: '', domicilio: '', telefono: '' })
 const nuevaCita = reactive({ id_cliente: '', fecha: hoyLocal(), hora: '09:00' })
@@ -39,17 +49,33 @@ const servicio = reactive({
   costo: '',
   realizado_en: '',
 })
+const nuevoTicket = ref({ titulo: '', descripcion: '', tipo: 'mantenimiento', prioridad: 'media', monto: '', fecha_vencimiento: '' })
 
 const citaSeleccionada = ref(null)
 const servicioDeCita = ref(null)
 const mostrarFormularioServicio = ref(false)
 
-// Modales de cliente (agregar/editar) y de cita
+// Modales de cliente, cita y ticket (pendientes)
 const mostrarModalCliente = ref(false)
 const mostrarModalCita = ref(false)
+const mostrarModalTicket = ref(false)
+const mostrarModalTicketDetalle = ref(false)
+const mostrarModalResolver = ref(false)
+const ticketEditando = ref(null)
+const ticketSeleccionado = ref(null)
+const ticketParaResolver = ref(null)
+const comentarioTicketTexto = ref('')
 const clienteEditando = ref(null)
 const busquedaClientes = ref('')
+const busquedaPendientes = ref('')
 const citaEditando = ref(null)
+
+const filtroPendientes = ref('todo')
+const opcionesFiltroPendientes = [
+  { valor: 'todo', texto: 'Todo' },
+  { valor: 'semana', texto: 'Esta semana' },
+  { valor: 'mes', texto: 'Este mes' },
+]
 
 const sesion = ref(getUsuario())
 const fase = ref(getToken() ? 'cargando' : 'login')
@@ -174,12 +200,41 @@ const citasDelDia = computed(() =>
     .sort((a, b) => a.hora.localeCompare(b.hora)),
 )
 
+const ticketsDelDia = computed(() =>
+  tickets.value.filter((t) => t.estado === 'abierto' && t.fecha_vencimiento === diaSeleccionado.value).sort((a, b) => b.id - a.id),
+)
+
+const ticketsFiltrados = computed(() => {
+  const q = busquedaPendientes.value.trim().toLowerCase()
+  const lunes = lunesDe(hoyLocal())
+  const domingo = domingoDe(hoyLocal())
+  const mesActual = hoyLocal().slice(0, 7)
+
+  return tickets.value.filter((t) => {
+    if (t.estado !== 'abierto') return false
+    if (q && !t.titulo.toLowerCase().includes(q)) return false
+    if (filtroPendientes.value === 'semana') {
+      if (!t.fecha_vencimiento) return false
+      return t.fecha_vencimiento >= lunes && t.fecha_vencimiento <= domingo
+    }
+    if (filtroPendientes.value === 'mes') {
+      if (!t.fecha_vencimiento) return false
+      return t.fecha_vencimiento.startsWith(mesActual)
+    }
+    return true
+  }).sort((a, b) => b.id - a.id)
+})
+
 const semanaTexto = computed(
   () => `${formatearDiaMes(lunesDe(diaSeleccionado.value))} – ${formatearDiaMes(domingoDe(diaSeleccionado.value))}`,
 )
 
 function citasEnDia(fecha) {
   return agenda.value.filter((c) => c.fecha === fecha).length
+}
+
+function pendientesEnDia(fecha) {
+  return tickets.value.filter((t) => t.estado === 'abierto' && t.fecha_vencimiento === fecha).length
 }
 
 function scrollStripAlDia(comportamiento = 'smooth') {
@@ -264,6 +319,8 @@ function cambiarVista(nuevaVista) {
     cargarServicios()
   } else if (nuevaVista === 'agenda') {
     nextTick(() => scrollStripAlDia('auto'))
+  } else if (nuevaVista === 'pendientes') {
+    cargarTickets()
   }
 }
 
@@ -334,10 +391,11 @@ async function cargarTodo() {
   cargando.value = true
   // Ingresos de la semana en curso (lunes a domingo).
   const lunes = lunesDe(hoyLocal())
-  const [clientesRes, agendaRes, resumenRes] = await Promise.allSettled([
+  const [clientesRes, agendaRes, resumenRes, ticketsRes] = await Promise.allSettled([
     obtenerClientes(),
     obtenerAgenda(),
     obtenerResumen(lunes, sumarDias(lunes, 6)),
+    obtenerTickets(),
   ])
   if (clientesRes.status === 'fulfilled') {
     clientes.value = clientesRes.value
@@ -348,11 +406,160 @@ async function cargarTodo() {
   if (resumenRes.status === 'fulfilled') {
     resumen.value = resumenRes.value
   }
+  if (ticketsRes.status === 'fulfilled') {
+    tickets.value = ticketsRes.value
+  }
   const fallo = [clientesRes, agendaRes, resumenRes].find((r) => r.status === 'rejected')
   if (fallo) {
     mostrarMensaje('error', fallo.reason.message)
   }
   cargando.value = false
+}
+
+async function cargarTickets() {
+  cargandoTickets.value = true
+  try {
+    tickets.value = await obtenerTickets()
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  } finally {
+    cargandoTickets.value = false
+  }
+}
+
+async function guardarTicket() {
+  guardandoTicket.value = true
+  try {
+    const datos = {
+      titulo: nuevoTicket.value.titulo.trim(),
+      descripcion: nuevoTicket.value.descripcion.trim() || null,
+      tipo: nuevoTicket.value.tipo,
+      prioridad: nuevoTicket.value.prioridad,
+      monto: Number(nuevoTicket.value.monto || 0),
+      fecha_vencimiento: nuevoTicket.value.fecha_vencimiento || null,
+    }
+    await crearTicket(datos)
+    cerrarModalTicket()
+    await cargarTickets()
+    mostrarMensaje('ok', 'Pendiente creado.')
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  } finally {
+    guardandoTicket.value = false
+  }
+}
+
+async function verTicket(id) {
+  try {
+    const t = await obtenerTicket(id)
+    nuevoTicket.value = {
+      titulo: t.titulo,
+      descripcion: t.descripcion || '',
+      tipo: t.tipo,
+      prioridad: t.prioridad,
+      monto: t.monto || '',
+      fecha_vencimiento: t.fecha_vencimiento || '',
+    }
+    mostrarModalTicket.value = true
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  }
+}
+
+async function resolverTicketAPI(id) {
+  const ticket = tickets.value.find((t) => t.id === id)
+  if (!ticket) {
+    mostrarMensaje('error', 'No se encontró el ticket')
+    return
+  }
+  ticketParaResolver.value = ticket
+  comentarioTicketTexto.value = ''
+  mostrarModalResolver.value = true
+}
+
+async function confirmarResolverTicket() {
+  if (!ticketParaResolver.value) return
+  if (!comentarioTicketTexto.value.trim()) {
+    mostrarMensaje('error', 'Escribe un comentario para resolver.')
+    return
+  }
+  try {
+    await resolverTicket(ticketParaResolver.value.id)
+    await crearComentarioTicket(ticketParaResolver.value.id, comentarioTicketTexto.value.trim())
+    comentarioTicketTexto.value = ''
+    ticketParaResolver.value = null
+    mostrarModalResolver.value = false
+    await cargarTickets()
+    if (ticketSeleccionado.value && ticketSeleccionado.value.id === ticketParaResolver?.id) {
+      ticketSeleccionado.value.estado = 'resuelto'
+    }
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  }
+}
+
+async function borrarTicket(id) {
+  if (!window.confirm('¿Eliminar este pendiente?')) return
+  try {
+    await eliminarTicket(id)
+    await cargarTickets()
+    if (ticketSeleccionado.value && ticketSeleccionado.value.id === id) {
+      cerrarModalTicketDetalle()
+    }
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  }
+}
+
+function resolverDesdeDetalle() {
+  if (!ticketSeleccionado.value) {
+    mostrarMensaje('error', 'No se encontró el ticket')
+    return
+  }
+  ticketParaResolver.value = ticketSeleccionado.value
+  comentarioTicketTexto.value = ''
+  mostrarModalResolver.value = true
+  cerrarModalTicketDetalle()
+}
+
+function abrirNuevoTicket() {
+  ticketEditando.value = null
+  nuevoTicket.value = { titulo: '', descripcion: '', tipo: 'mantenimiento', prioridad: 'media', monto: '', fecha_vencimiento: '' }
+  mostrarModalTicket.value = true
+}
+
+function cerrarModalTicket() {
+  mostrarModalTicket.value = false
+  ticketEditando.value = null
+  nuevoTicket.value = { titulo: '', descripcion: '', tipo: 'mantenimiento', prioridad: 'media', monto: '', fecha_vencimiento: '' }
+}
+
+function abrirTicketDetalle(t) {
+  ticketSeleccionado.value = { ...t, comentarios: [] }
+  obtenerComentariosTicket(t.id).then((cs) => {
+    if (ticketSeleccionado.value) ticketSeleccionado.value.comentarios = cs || []
+  }).catch(() => {})
+  mostrarModalTicketDetalle.value = true
+}
+
+function cerrarModalTicketDetalle() {
+  mostrarModalTicketDetalle.value = false
+  ticketSeleccionado.value = null
+}
+
+async function agregarComentarioTicketDetalle() {
+  if (!ticketSeleccionado.value) return
+  if (!comentarioTicketTexto.value.trim()) return
+  try {
+    await crearComentarioTicket(ticketSeleccionado.value.id, comentarioTicketTexto.value.trim())
+    comentarioTicketTexto.value = ''
+    await cargarTickets()
+    if (ticketSeleccionado.value) {
+      ticketSeleccionado.value = { ...ticketSeleccionado.value, comentarios: [...(ticketSeleccionado.value.comentarios || []), { texto: comentarioTicketTexto.value.trim(), creado_en: new Date().toISOString() }] }
+    }
+  } catch (e) {
+    mostrarMensaje('error', e.message)
+  }
 }
 
 async function guardarCliente() {
@@ -546,26 +753,23 @@ onUnmounted(() => {
   <div v-else-if="fase === 'cargando'" class="grid min-h-screen place-items-center bg-mist">
     <p class="text-sm font-semibold text-slate-500">Verificando sesión…</p>
   </div>
-  <div v-else class="min-h-screen bg-gradient-to-b from-mist via-mist-light to-white text-slate-800">
-    <header class="bg-gradient-to-r from-primary-800 via-primary-600 to-water-600 text-white shadow-card sm:sticky sm:top-0 sm:z-40">
+  <div v-else class="min-h-screen bg-white text-slate-800">
+    <header class="bg-white border-b border-gray-200 text-[#293241] sm:sticky sm:top-0 sm:z-40 sm:shadow-sm">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:flex-row sm:items-center sm:justify-between sm:py-5">
         <div class="flex items-center gap-3">
-          <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25" aria-hidden="true">
-            <svg class="size-6 text-aqua" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.7s6.5 6.9 6.5 11.1a6.5 6.5 0 1 1-13 0C5.5 9.6 12 2.7 12 2.7Z" /></svg>
-          </div>
           <div class="min-w-0">
-            <h1 class="text-xl font-bold leading-tight tracking-tight sm:text-3xl">Lavado de Autos</h1>
-            <p class="mt-0.5 text-sm text-mist/90">Clientes, agenda y servicios</p>
+            <h1 class="text-xl font-bold leading-tight tracking-tight sm:text-3xl text-[#293241]">CasaLog</h1>
+            <p class="mt-0.5 text-sm text-[#3d5a80]">Clientes, agenda y servicios</p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
-          <div class="min-w-0 rounded-2xl bg-white/15 px-3 py-2 text-center ring-1 ring-white/20 sm:min-w-28 sm:px-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-aqua">Pendientes</p>
-            <p class="text-lg font-bold leading-tight sm:text-xl">{{ citasPendientes }}</p>
+          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Pendientes</p>
+            <p class="text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ citasPendientes }}</p>
           </div>
-          <div class="min-w-0 rounded-2xl bg-white/15 px-3 py-2 text-center ring-1 ring-white/20 sm:min-w-28 sm:px-4" title="Ingresos de la semana en curso (lunes a domingo)">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-aqua">Ingresos semana</p>
-            <p class="truncate text-lg font-bold leading-tight sm:text-xl">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
+          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4" title="Ingresos de la semana en curso (lunes a domingo)">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Ingresos semana</p>
+            <p class="truncate text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
           </div>
           <div class="col-span-2 flex items-center justify-center gap-2 sm:col-auto">
             <span class="hidden text-sm font-semibold text-white/90 sm:inline">{{ sesion?.usuario }}</span>
@@ -589,13 +793,13 @@ onUnmounted(() => {
 
       <!-- Menú de vistas (escritorio): pestañas; en móvil va abajo, fijo -->
       <div class="hidden sm:block">
-        <div class="inline-flex rounded-full bg-white p-1 shadow-card ring-1 ring-mist-dark/40" role="tablist" aria-label="Vistas">
+        <div class="inline-flex rounded-full bg-white p-1 ring-1 ring-mist-dark/40" role="tablist" aria-label="Vistas">
           <button
             type="button"
             role="tab"
             :aria-selected="vista === 'agenda'"
             class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'agenda' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
+            :class="vista === 'agenda' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
             @click="cambiarVista('agenda')"
           >Agenda</button>
           <button
@@ -603,7 +807,7 @@ onUnmounted(() => {
             role="tab"
             :aria-selected="vista === 'clientes'"
             class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'clientes' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow' : 'text-primary-800 hover:bg-mist'"
+            :class="vista === 'clientes' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
             @click="cambiarVista('clientes')"
           >Clientes</button>
 <button
@@ -611,7 +815,7 @@ onUnmounted(() => {
             role="tab"
             :aria-selected="vista === 'historial'"
             class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'historial' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow-card' : 'text-primary-800 hover:bg-mist'"
+            :class="vista === 'historial' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
             @click="cambiarVista('historial')"
           >Historial</button>
           <button
@@ -620,9 +824,17 @@ onUnmounted(() => {
             role="tab"
             :aria-selected="vista === 'usuarios'"
             class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'usuarios' ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow-card' : 'text-primary-800 hover:bg-mist'"
+            :class="vista === 'usuarios' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
             @click="cambiarVista('usuarios')"
           >Usuarios</button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="vista === 'pendientes'"
+            class="min-h-11 rounded-full px-6 text-sm font-bold transition"
+            :class="vista === 'pendientes' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
+            @click="cambiarVista('pendientes')"
+          >Pendientes</button>
         </div>
       </div>
 
@@ -641,8 +853,8 @@ onUnmounted(() => {
           <div class="px-4 pt-4 sm:px-5">
             <div class="flex items-end justify-between gap-3">
               <div class="min-w-0">
-                <p class="text-sm font-semibold text-primary-900/80">Día</p>
-                <p class="truncate text-xs text-slate-500">Semana: {{ semanaTexto }}</p>
+                <p class="text-sm font-semibold text-[#3d5a80]">Día</p>
+                <p class="truncate text-xs text-[#293241]">Semana: {{ semanaTexto }}</p>
               </div>
               <div class="flex shrink-0 items-center gap-2">
                 <button
@@ -670,20 +882,23 @@ onUnmounted(() => {
                   :aria-pressed="fecha === diaSeleccionado"
                   class="flex w-[4.25rem] shrink-0 flex-col items-center rounded-2xl border-2 px-1 py-2 transition active:scale-95"
                   :class="fecha === diaSeleccionado
-                    ? 'border-transparent bg-gradient-to-b from-primary-600 to-water-700 text-white shadow-card'
+                    ? 'border-transparent bg-[#ee6c4d] text-white shadow-card'
                     : fecha === hoyLocal()
-                      ? 'border-mist bg-white text-slate-700 ring-2 ring-mint-400 hover:border-aqua-dark/50'
-                      : 'border-mist bg-white text-slate-600 hover:border-aqua-dark/50'"
+                      ? 'border-[#98c1d9]/50 bg-white text-[#293241] ring-2 ring-[#3d5a80]/30 hover:border-[#3d5a80]/50'
+                      : 'border-[#98c1d9]/50 bg-white text-[#293241] hover:border-[#3d5a80]/50'"
                   @click="diaSeleccionado = fecha"
                 >
                   <span class="text-[11px] font-bold uppercase tracking-wide opacity-80">{{ etiquetaDia(fecha) }}</span>
                   <span class="text-lg font-bold leading-tight">{{ Number(fecha.slice(8)) }}</span>
                   <span class="text-[11px] font-medium opacity-75">{{ etiquetaMes(fecha) }}</span>
                   <span
-                    v-if="citasEnDia(fecha)"
-                    class="mt-1 rounded-full px-1.5 text-[10px] font-bold leading-4"
-                    :class="fecha === diaSeleccionado ? 'bg-mint-400 text-mint-900' : 'bg-mist text-primary-800'"
-                  >{{ citasEnDia(fecha) }}</span>
+                    v-if="citasEnDia(fecha) || pendientesEnDia(fecha)"
+                    class="mt-1 rounded-full px-1.5 text-[10px] font-bold leading-4 inline-flex items-center gap-1"
+                    :class="fecha === diaSeleccionado ? 'bg-[#ee6c4d] text-white' : 'bg-[#98c1d9]/40 text-[#3d5a80]'"
+                  >
+                    {{ citasEnDia(fecha) }}
+                    <span v-if="pendientesEnDia(fecha)" class="ml-1 text-[#ee6c4d]">{{ pendientesEnDia(fecha) }}</span>
+                  </span>
                 </button>
               </div>
               <button type="button" class="icon-btn" @click="irADia(1)" aria-label="Día siguiente">›</button>
@@ -691,46 +906,77 @@ onUnmounted(() => {
             <p class="mt-1.5 text-center text-[11px] text-slate-400 sm:hidden">Desliza para ver otros días</p>
           </div>
 
-          <div class="mt-4 border-y border-mist bg-mist-light px-4 py-2.5 sm:px-5">
-            <p class="font-semibold text-primary-900">
-              Citas del {{ formatearFecha(diaSeleccionado) }}
-              <span class="font-medium text-slate-500">({{ citasDelDia.length }})</span>
-            </p>
-          </div>
+          <!-- Pendientes (tickets abiertos) arriba de la agenda -->
+          <section v-if="ticketsDelDia.length" class="card overflow-hidden">
+            <div class="border-b border-[#98c1d9]/50 px-4 py-3 sm:px-5">
+              <h3 class="flex items-center gap-2 text-sm font-bold text-[#3d5a80]">
+                <span class="size-2 shrink-0 rounded-full bg-[#ee6c4d]" aria-hidden="true"></span>
+                Pendientes
+              </h3>
+            </div>
+            <ul class="divide-y divide-[#98c1d9]/20">
+              <li v-for="t in ticketsDelDia" :key="t.id" class="px-4 py-3 sm:px-5">
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 bg-[#e0fbfc]/40 rounded-xl p-3 sm:p-4 transition hover:bg-[#e0fbfc]/60"
+                  @click="abrirTicketDetalle(t)"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="font-bold text-[#293241]">{{ t.titulo }}</p>
+                    <p class="truncate text-sm text-[#3d5a80]">{{ t.descripcion || 'Sin descripción' }}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                      :class="t.prioridad === 'alta' ? 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40' : t.prioridad === 'media' ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40' : 'bg-[#98c1d9]/20 text-[#98c1d9] ring-[#98c1d9]/40'"
+                    >{{ t.prioridad }}</span>
+                  </div>
+                </button>
+              </li>
+            </ul>
+          </section>
 
           <p v-if="cargando" class="px-5 py-10 text-center text-sm text-slate-500">Cargando citas…</p>
-          <div v-else-if="!citasDelDia.length" class="px-5 py-8 text-center">
-            <p class="text-sm text-slate-500">Sin citas este día.</p>
-            <button type="button" class="btn-primary mt-3.5" @click="agendarEsteDia">Agendar cita este día</button>
+          <div v-else-if="!citasDelDia.length && !ticketsDelDia.length" class="px-5 py-8 text-center">
+            <p class="text-sm text-[#3d5a80]">Sin citas ni pendientes este día.</p>
+            <button type="button" class="mt-3.5 min-h-12 rounded-xl bg-[#ee6c4d] px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="agendarEsteDia">Agendar cita este día</button>
           </div>
-          <ul v-else class="space-y-2.5 bg-mist-light/60 p-3 sm:space-y-3 sm:p-4">
-            <li v-for="cita in citasDelDia" :key="cita.id">
-              <button
-                type="button"
-                class="flex w-full gap-3 rounded-2xl border border-mist bg-white p-3.5 text-left shadow-sm transition active:scale-[0.99] hover:border-aqua-dark/40 sm:p-4"
-                @click="abrirCita(cita)"
-              >
-                <div class="w-16 shrink-0 self-start rounded-xl bg-mist px-2 py-2 text-center ring-1 ring-aqua-dark/20">
-                  <p class="text-base font-bold leading-none text-primary-700">{{ cita.hora }}</p>
-                  <p class="mt-1.5 text-[11px] font-medium leading-tight text-slate-500">{{ etiquetaDia(cita.fecha) }} {{ Number(cita.fecha.slice(8)) }}</p>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-start justify-between gap-2">
-                    <p class="min-w-0 font-bold text-slate-800">{{ cita.cliente_nombre }}</p>
-                    <span :class="claseEstado(cita.estado)">{{ etiquetasEstado[cita.estado] || cita.estado }}</span>
+          <div v-else>
+            <div class="mt-4 border-y border-[#98c1d9]/50 bg-[#e0fbfc]/50 px-4 py-2.5 sm:px-5">
+              <p class="font-semibold text-[#3d5a80]">
+                Citas del {{ formatearFecha(diaSeleccionado) }}
+                <span class="font-medium text-[#293241]">({{ citasDelDia.length }})</span>
+              </p>
+            </div>
+            <ul class="space-y-2.5 bg-mist-light/60 p-3 sm:space-y-3 sm:p-4">
+              <li v-for="cita in citasDelDia" :key="cita.id">
+                <button
+                  type="button"
+                  class="flex w-full gap-3 rounded-2xl border border-mist bg-white p-3.5 text-left shadow-sm transition active:scale-[0.99] hover:border-aqua-dark/40 sm:p-4"
+                  @click="abrirCita(cita)"
+                >
+                  <div class="w-16 shrink-0 self-start rounded-xl border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
+                    <p class="text-base font-bold leading-none text-[#293241]">{{ cita.hora }}</p>
+                    <p class="mt-1.5 text-[11px] font-medium leading-tight text-[#3d5a80]">{{ etiquetaDia(cita.fecha) }} {{ Number(cita.fecha.slice(8)) }}</p>
                   </div>
-                  <p class="mt-1 truncate text-sm text-slate-500">{{ cita.cliente_telefono || 'Sin teléfono' }}</p>
-                  <p class="mt-0.5 text-xs font-semibold text-water-700">Toca para ver detalles</p>
-                </div>
-              </button>
-            </li>
-          </ul>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-start justify-between gap-2">
+                      <p class="min-w-0 font-bold text-[#293241]">{{ cita.cliente_nombre }}</p>
+                      <span :class="claseEstado(cita.estado)">{{ etiquetasEstado[cita.estado] || cita.estado }}</span>
+                    </div>
+                    <p class="mt-1 truncate text-sm text-slate-500">{{ cita.cliente_telefono || 'Sin teléfono' }}</p>
+                    <p class="mt-0.5 text-xs font-semibold text-water-700">Toca para ver detalles</p>
+                  </div>
+                </button>
+              </li>
+            </ul>
+          </div>
         </section>
 
         <section class="card">
           <div class="grid gap-3 sm:grid-cols-2">
-            <button type="button" class="btn-secondary w-full" @click="abrirNuevoCliente">+ Agregar cliente</button>
-            <button type="button" class="btn-primary w-full" @click="abrirNuevaCita">+ Agregar cita</button>
+            <button type="button" class="w-full min-h-12 rounded-xl bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]" @click="abrirNuevoCliente">+ Agregar cliente</button>
+            <button type="button" class="w-full min-h-12 rounded-xl bg-[#ee6c4d] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="abrirNuevaCita">+ Agregar cita</button>
           </div>
           <p class="mt-3 text-center text-xs text-slate-500">Agrega un cliente, agenda su cita y al tocarla registra el servicio.</p>
         </section>
@@ -795,7 +1041,7 @@ onUnmounted(() => {
         <section class="card p-0 overflow-hidden">
           <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
             <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
-              <span class="size-2.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true"></span>Historial de servicios
+              <span class="size-2.5 shrink-0 rounded-full bg-[#3d5a80]" aria-hidden="true"></span>Historial de servicios
             </h2>
             <button type="button" class="btn-secondary min-h-11 px-4 text-sm" :disabled="cargandoServicios" @click="cargarServicios">
               {{ cargandoServicios ? 'Cargando…' : 'Actualizar' }}
@@ -810,7 +1056,7 @@ onUnmounted(() => {
                 type="button"
                 class="min-h-11 rounded-full px-4 text-sm font-bold transition active:scale-95"
                 :class="filtroHistorial === opcion.valor
-                  ? 'bg-gradient-to-r from-primary-600 to-water-700 text-white shadow-card'
+                  ? 'bg-[#3d5a80] text-white'
                   : 'bg-white text-primary-800 ring-2 ring-mist-dark/60 hover:ring-aqua-dark/50'"
                 :aria-pressed="filtroHistorial === opcion.valor"
                 @click="cambiarFiltroHistorial(opcion.valor)"
@@ -843,7 +1089,7 @@ onUnmounted(() => {
           <ul v-else class="space-y-2.5 bg-mist-light/60 p-3 sm:space-y-3 sm:p-4">
             <li v-for="s in servicios" :key="s.id">
               <article class="flex items-center gap-3 rounded-2xl border border-mist bg-white p-3.5 shadow-sm sm:p-4">
-                <div class="w-16 shrink-0 self-start rounded-xl bg-mist px-2 py-2 text-center ring-1 ring-aqua-dark/20">
+                <div class="w-16 shrink-0 self-start rounded-xl border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
                   <p class="text-base font-bold leading-none text-primary-700">{{ Number(s.realizado_en.slice(8, 10)) }}</p>
                   <p class="mt-1 text-[11px] font-medium leading-tight text-slate-500">
                     {{ etiquetaDia(s.realizado_en.slice(0, 10)) }} {{ etiquetaMes(s.realizado_en.slice(0, 10)) }}
@@ -868,7 +1114,272 @@ onUnmounted(() => {
         <UsuariosView />
       </template>
 
+      <template v-else-if="vista === 'pendientes'">
+        <section class="card p-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-3 border-b border-[#98c1d9]/50 px-4 py-3.5 sm:px-5">
+            <div class="flex items-center gap-2">
+              <h2 class="flex items-center gap-2 text-lg font-bold text-[#293241]">
+                <span class="size-2.5 shrink-0 rounded-full bg-[#3d5a80]" aria-hidden="true"></span>Pendientes
+              </h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-2 text-sm hidden sm:flex">
+                <span class="text-[#3d5a80] font-semibold text-xs uppercase">Periodo</span>
+                <div class="inline-flex rounded-full border border-[#98c1d9]/50 overflow-hidden">
+                  <button
+                    v-for="opcion in opcionesFiltroPendientes"
+                    :key="opcion.valor"
+                    type="button"
+                    class="min-h-10 px-3 text-xs font-bold transition active:scale-95"
+                    :class="filtroPendientes === opcion.valor
+                      ? 'bg-[#3d5a80] text-white'
+                      : 'bg-white text-[#3d5a80]'"
+                    :aria-pressed="filtroPendientes === opcion.valor"
+                    @click="filtroPendientes = opcion.valor"
+                  >{{ opcion.texto }}</button>
+                </div>
+              </div>
+              <div class="relative min-w-40">
+                <input
+                  v-model="busquedaPendientes"
+                  type="search"
+                  class="input min-h-10 w-full px-3 text-sm border border-[#98c1d9]/50 rounded-xl focus:border-[#3d5a80] focus:outline-none"
+                  placeholder="Buscar pendiente…"
+                />
+              </div>
+              <button
+                type="button"
+                class="w-auto min-h-12 rounded-xl bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]"
+                @click="abrirNuevoTicket"
+              >
+                Nuevo pendiente
+              </button>
+            </div>
+          </div>
+
+          <div class="px-4 py-4 sm:px-5">
+            <p v-if="cargandoTickets" class="text-center text-sm text-slate-500 py-8">Cargando pendientes…</p>
+            <div v-else-if="!ticketsFiltrados.length" class="px-5 py-8 text-center">
+              <p class="text-sm text-[#3d5a80]">No hay pendientes.</p>
+            </div>
+            <table v-else class="min-w-full divide-y divide-[#98c1d9]/30">
+              <thead class="bg-[#e0fbfc]/50">
+                <tr>
+                  <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">#</th>
+                  <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Título</th>
+                  <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Tipo</th>
+                  <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Prioridad</th>
+                  <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Estado</th>
+                  <th class="text-right text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Monto</th>
+                  <th class="text-right text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">Vencimiento</th>
+                  <th class="text-right text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4"></th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-[#98c1d9]/20">
+                <tr v-for="t in ticketsFiltrados" :key="t.id" class="hover:bg-[#e0fbfc]/30 transition">
+                  <td class="font-bold text-[#293241] py-3 px-4">{{ t.id }}</td>
+                  <td class="font-medium text-[#293241] py-3 px-4">{{ t.titulo }}</td>
+                  <td class="text-[#3d5a80] py-3 px-4">{{ t.tipo }}</td>
+                  <td class="py-3 px-4">
+                    <span
+                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                      :class="
+                        t.prioridad === 'alta'
+                          ? 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'
+                          : t.prioridad === 'media'
+                          ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40'
+                          : 'bg-[#98c1d9]/20 text-[#98c1d9] ring-[#98c1d9]/40'
+                      "
+                    >{{ t.prioridad }}</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span
+                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                      :class="t.estado === 'resuelto' ? 'bg-[#98c1d9]/20 text-[#3d5a80] ring-[#98c1d9]/40' : 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'"
+                    >{{ t.estado }}</span>
+                  </td>
+                  <td class="text-[#293241] py-3 px-4">{{ t.monto > 0 ? `$${t.monto.toLocaleString('es-MX')}` : '—' }}</td>
+                  <td class="text-[#3d5a80] py-3 px-4">{{ t.fecha_vencimiento || '—' }}</td>
+                  <td class="text-right py-3 px-4">
+                    <button
+                      v-if="t.estado === 'abierto'"
+                      class="text-[#3d5a80] text-xs font-bold hover:text-[#293241] flex items-center gap-1"
+                      @click="resolverTicketAPI(t.id)"
+                      title="Marcar resuelto"
+                    >
+                      <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                      Resuelto
+                    </button>
+                    <button
+                      class="ml-2 text-rose-600 text-xs font-bold hover:text-rose-800 flex items-center gap-1"
+                      @click="borrarTicket(t.id)"
+                      title="Eliminar"
+                    >
+                      <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
       <p class="pb-2 text-center text-xs text-slate-400">API: {{ API_URL }}</p>
+
+    <!-- Modal: Detalle de pendiente -->
+    <div
+      v-if="mostrarModalTicketDetalle"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-primary-950/60 sm:items-center sm:p-4"
+      @click.self="cerrarModalTicketDetalle"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        :aria-label="`Detalle de ${ticketSeleccionado?.titulo}`"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+      >
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#3d5a80] sm:hidden" aria-hidden="true"></div>
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <h2 class="pt-2 text-xl font-bold text-[#293241] sm:pt-0">{{ ticketSeleccionado?.titulo }}</h2>
+          <button type="button" class="icon-btn" @click="cerrarModalTicketDetalle" aria-label="Cerrar">×</button>
+        </div>
+
+        <dl class="space-y-3 text-sm">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Tipo</dt>
+              <dd class="text-[#293241]">{{ ticketSeleccionado?.tipo }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Prioridad</dt>
+              <dd
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                :class="
+                  ticketSeleccionado?.prioridad === 'alta'
+                    ? 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'
+                    : ticketSeleccionado?.prioridad === 'media'
+                    ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40'
+                    : 'bg-[#98c1d9]/20 text-[#98c1d9] ring-[#98c1d9]/40'"
+              >{{ ticketSeleccionado?.prioridad }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Estado</dt>
+              <dd
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                :class="ticketSeleccionado?.estado === 'resuelto' ? 'bg-[#98c1d9]/20 text-[#3d5a80] ring-[#98c1d9]/40' : 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'"
+              >{{ ticketSeleccionado?.estado }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Monto</dt>
+              <dd class="text-[#293241]">{{ ticketSeleccionado?.monto > 0 ? `$${ticketSeleccionado.monto.toLocaleString('es-MX')}` : '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Vencimiento</dt>
+              <dd class="text-[#3d5a80]">{{ ticketSeleccionado?.fecha_vencimiento || '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Creado</dt>
+              <dd class="text-[#3d5a80]">{{ ticketSeleccionado?.creado_en || '—' }}</dd>
+            </div>
+          </div>
+
+          <div v-if="ticketSeleccionado?.descripcion">
+            <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Descripción</dt>
+            <dd class="text-[#293241] whitespace-pre-wrap">{{ ticketSeleccionado.descripcion }}</dd>
+          </div>
+
+          <div v-if="ticketSeleccionado?.comentarios && ticketSeleccionado.comentarios.length">
+            <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Comentarios</dt>
+            <ul class="space-y-2">
+              <li v-for="(c, i) in ticketSeleccionado.comentarios" :key="i" class="p-2 rounded-lg bg-[#e0fbfc]/50 text-sm text-[#293241]">
+                <p class="font-bold text-[#3d5a80]">{{ c.texto }}</p>
+                <p class="text-[10px] text-[#3d5a80]/70 mt-1">{{ c.creado_en || '' }}</p>
+              </li>
+            </ul>
+          </div>
+
+          <div v-else class="text-center text-sm text-[#3d5a80]/60 py-3">Sin comentarios aún</div>
+
+          <form class="mt-4 space-y-2" @submit.prevent="agregarComentarioTicketDetalle">
+            <label class="text-xs font-semibold text-[#3d5a80] block">Nuevo comentario</label>
+            <div class="flex gap-2">
+              <input
+                v-model="comentarioTicketTexto"
+                class="flex-1 min-h-10 rounded-xl border border-[#98c1d9]/50 bg-white px-3 py-2 text-[#293241] focus:border-[#3d5a80] focus:outline-none"
+                placeholder="Escribir comentario…"
+              />
+              <button
+                type="submit"
+                class="min-h-10 rounded-xl bg-[#3d5a80] px-4 text-xs font-bold text-white active:scale-[0.99]"
+                :disabled="!comentarioTicketTexto.trim()"
+              >Agregar</button>
+            </div>
+          </form>
+
+          <div class="mt-4 flex gap-2">
+            <button
+              v-if="ticketSeleccionado?.estado === 'abierto'"
+              type="button"
+              class="flex-1 min-h-10 rounded-xl bg-[#ee6c4d] px-3 text-xs font-bold text-white active:scale-[0.99]"
+              @click="resolverDesdeDetalle()"
+            >
+              Marcar como resuelto
+            </button>
+            <button
+              type="button"
+              class="flex-1 min-h-10 rounded-xl border border-[#98c1d9]/50 bg-white px-3 text-xs font-bold text-[#3d5a80] active:scale-[0.99]"
+              @click="borrarTicket(ticketSeleccionado.value.id)"
+            >
+              Eliminar
+            </button>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Modal: Confirmar resolución con comentario -->
+    <div
+      v-if="mostrarModalResolver"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-primary-950/60"
+      @click.self="mostrarModalResolver = false"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        class="rounded-xl bg-white p-6 shadow-xl sm:max-w-md sm:p-6"
+      >
+        <h3 class="mb-3 text-lg font-bold text-[#293241]">Resolver pendiente</h3>
+        <p class="mb-4 text-sm text-[#293241]/80">Marca como resuelto: <span class="font-bold">{{ ticketParaResolver?.titulo }}</span></p>
+        <div class="space-y-3">
+          <label class="text-sm font-semibold text-[#3d5a80] block">Comentario *</label>
+          <textarea
+            v-model="comentarioTicketTexto"
+            rows="3"
+            class="w-full min-h-24 rounded-xl border border-[#98c1d9]/50 bg-white px-3 py-2 text-[#293241] focus:border-[#3d5a80] focus:outline-none"
+            placeholder="¿Por qué se resuelve este pendiente?…"
+            required
+          ></textarea>
+          <p v-if="!comentarioTicketTexto.trim()" class="text-[10px] text-rose-600 mt-1">El comentario es obligatorio.</p>
+        </div>
+        <div class="mt-6 flex gap-2">
+          <button
+            type="button"
+            class="flex-1 min-h-11 rounded-xl border border-[#98c1d9]/50 bg-white px-4 text-sm font-bold text-[#3d5a80] active:scale-[0.99]"
+            @click="mostrarModalResolver = false"
+          >Cancelar</button>
+          <button
+            type="button"
+            class="flex-1 min-h-11 rounded-xl bg-[#3d5a80] px-4 text-sm font-bold text-white active:scale-[0.99]"
+            @click="confirmarResolverTicket"
+            :disabled="guardandoTicket || !comentarioTicketTexto.trim()"
+          >
+            {{ guardandoTicket ? 'Guardando…' : 'Confirmar resolución' }}
+          </button>
+        </div>
+      </div>
+    </div>
     </main>
 
     <!-- Menú inferior (móvil) -->
@@ -888,7 +1399,7 @@ onUnmounted(() => {
             <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
           Agenda
-          <span class="h-1 w-8 rounded-full" :class="vista === 'agenda' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'agenda' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
         <button
           type="button"
@@ -901,7 +1412,7 @@ onUnmounted(() => {
             <circle cx="9" cy="8" r="3.5" /><path d="M3 20c.8-3.2 3-5 6-5s5.2 1.8 6 5" /><circle cx="17" cy="9" r="2.5" /><path d="M16 15.2c2.4.3 4 1.8 4.6 4.3" />
           </svg>
           Clientes
-          <span class="h-1 w-8 rounded-full" :class="vista === 'clientes' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'clientes' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
         <button
           type="button"
@@ -914,7 +1425,7 @@ onUnmounted(() => {
             <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
           </svg>
           Historial
-          <span class="h-1 w-8 rounded-full" :class="vista === 'historial' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'historial' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
         <button
           v-if="esAdmin"
@@ -928,7 +1439,20 @@ onUnmounted(() => {
             <path d="M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" /><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5" />
           </svg>
           Usuarios
-          <span class="h-1 w-8 rounded-full" :class="vista === 'usuarios' ? 'bg-mint-400' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'usuarios' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
+        </button>
+        <button
+          type="button"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
+          :class="vista === 'pendientes' ? 'text-[#3d5a80]' : 'text-slate-500'"
+          :aria-current="vista === 'pendientes' ? 'page' : undefined"
+          @click="cambiarVista('pendientes')"
+        >
+          <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="7" /><path d="M8.21 13.82 7 23m5.8 4 1.19-1.19m7.59-7.59L19 23" />
+          </svg>
+          Pendientes
+          <span class="h-1 w-8 rounded-full" :class="vista === 'pendientes' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
       </div>
     </nav>
@@ -1020,6 +1544,70 @@ onUnmounted(() => {
             <button type="button" class="btn-secondary flex-1" @click="cerrarModalCita">Cancelar</button>
             <button type="submit" class="btn-primary flex-1" :disabled="guardandoCita || !clientes.length">
               {{ guardandoCita ? 'Guardando…' : citaEditando ? 'Guardar cambios' : 'Confirmar cita' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Nuevo / editar pendiente (ticket) -->
+    <div
+      v-if="mostrarModalTicket"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-primary-950/60 sm:items-center sm:p-4"
+      @click.self="cerrarModalTicket"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        :aria-label="ticketEditando ? 'Editar pendiente' : 'Nuevo pendiente'"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+      >
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#3d5a80] sm:hidden" aria-hidden="true"></div>
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <h2 class="pt-2 text-xl font-bold text-[#293241] sm:pt-0">{{ ticketEditando ? 'Editar pendiente' : 'Nuevo pendiente' }}</h2>
+          <button type="button" class="icon-btn" @click="cerrarModalTicket" aria-label="Cerrar">×</button>
+        </div>
+        <form class="space-y-3.5" @submit.prevent="guardarTicket">
+          <div>
+            <label class="label" for="ticket-titulo">Título *</label>
+            <input id="ticket-titulo" v-model="nuevoTicket.titulo" class="input" type="text" autocomplete="off" placeholder="Ej. Cambio de aceite unidad X" required />
+          </div>
+          <div>
+            <label class="label" for="ticket-descripcion">Descripción</label>
+            <textarea id="ticket-descripcion" v-model="nuevoTicket.descripcion" rows="3" class="input" placeholder="Detalles del pendiente..."></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="ticket-tipo">Tipo</label>
+              <select id="ticket-tipo" v-model="nuevoTicket.tipo" class="input">
+                <option value="mantenimiento">Mantenimiento</option>
+                <option value="pago">Pago</option>
+                <option value="servicio">Servicio</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="ticket-prioridad">Prioridad</label>
+              <select id="ticket-prioridad" v-model="nuevoTicket.prioridad" class="input">
+                <option value="baja">Baja</option>
+                <option value="media">Media</option>
+                <option value="alta">Alta</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="ticket-monto">Monto</label>
+              <input id="ticket-monto" v-model="nuevoTicket.monto" class="input" type="number" step="0.01" min="0" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="label" for="ticket-fecha-vencimiento">Fecha de vencimiento</label>
+              <input id="ticket-fecha-vencimiento" v-model="nuevoTicket.fecha_vencimiento" class="input" type="date" />
+            </div>
+          </div>
+          <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:gap-3">
+            <button type="button" class="btn-secondary flex-1" @click="cerrarModalTicket">Cancelar</button>
+            <button type="submit" class="btn-primary flex-1" :disabled="guardandoTicket">
+              {{ guardandoTicket ? 'Guardando…' : 'Crear pendiente' }}
             </button>
           </div>
         </form>
