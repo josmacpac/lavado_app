@@ -192,6 +192,7 @@ const citasPendientes = computed(() =>
 )
 
 const ticketsPendientes = computed(() => tickets.value.filter((t) => t.estado === 'abierto').length)
+const mostrarVencidos = ref(false)
 
 // --- Agenda por día ---
 const diasStrip = computed(() => {
@@ -208,6 +209,19 @@ const citasDelDia = computed(() =>
 const ticketsDelDia = computed(() =>
   tickets.value.filter((t) => t.estado === 'abierto' && t.fecha_vencimiento === diaSeleccionado.value).sort((a, b) => b.id - a.id),
 )
+
+const ticketsVencidos = computed(() =>
+  tickets.value
+    .filter((t) => t.estado === 'abierto' && t.fecha_vencimiento && t.fecha_vencimiento < hoyLocal())
+    .sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento)),
+)
+
+function diasVencido(fechaVencimiento) {
+  const hoy = new Date(`${hoyLocal()}T00:00:00`)
+  const venc = new Date(`${fechaVencimiento}T00:00:00`)
+  const diffMs = hoy - venc
+  return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+}
 
 const ticketsFiltrados = computed(() => {
   const q = busquedaPendientes.value.trim().toLowerCase()
@@ -961,6 +975,71 @@ onUnmounted(() => {
 
           
 <!-- Pendientes (tickets abiertos) arriba de la agenda -->
+<!-- Pendientes vencidos (acordeón, siempre visible si hay tareas atrasadas) -->
+<section v-if="ticketsVencidos.length" class="mt-3 overflow-hidden">
+  <div
+    class="border-b border-[#98c1d9]/50 px-4 py-3 sm:px-5 cursor-pointer flex items-center justify-between transition hover:bg-[#e0fbfc]/50 rounded-[var(--radius-md)]"
+    @click="mostrarVencidos = !mostrarVencidos"
+    role="button"
+    tabindex="0"
+    @keydown.enter="mostrarVencidos = !mostrarVencidos"
+    @keydown.space.prevent="mostrarVencidos = !mostrarVencidos"
+  >
+    <div class="flex items-center gap-2">
+      <span class="size-2 shrink-0 rounded-full bg-[#ee6c4d]" aria-hidden="true"></span>
+      <span class="font-bold text-[#3d5a80]">Pendientes vencidos</span>
+      <span class="text-xs font-bold text-[#ee6c4d]">{{ ticketsVencidos.length }}</span>
+    </div>
+    <svg
+      class="size-4 shrink-0 transition-transform duration-200"
+      :class="mostrarVencidos ? 'rotate-180' : ''"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      stroke-width="2"
+    >
+      <path d="M19 9l-7 7-7-7" />
+    </svg>
+  </div>
+  <transition name="accordion" mode="out-in">
+    <div
+      v-if="mostrarVencidos"
+      key="accordion-vencidos"
+      class="px-4 py-3 sm:px-5"
+    >
+      <ul class="divide-y divide-[#98c1d9]/20">
+        <li v-for="t in ticketsVencidos" :key="t.id" class="px-3 py-2 sm:px-3 sm:py-2">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-2 bg-[#e0fbfc]/40 rounded-[var(--radius-md)] p-2 sm:p-2 transition hover:bg-[#e0fbfc]/60"
+            @click="abrirTicketDetalle(t)"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-[#293241]">{{ t.titulo }}</p>
+              <p class="truncate text-sm text-[#3d5a80]">{{ t.descripcion || 'Sin descripción' }}</p>
+              <p class="mt-1 text-xs font-bold text-[#ee6c4d]">
+                Vencido hace {{ diasVencido(t.fecha_vencimiento) }} día{{ diasVencido(t.fecha_vencimiento) > 1 ? 's' : '' }}
+              </p>
+              <p class="mt-0.5 text-xs text-slate-500">Vencimiento: {{ t.fecha_vencimiento }}</p>
+            </div>
+            <span
+              class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+              :class="
+                t.prioridad === 'alta'
+                  ? 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'
+                  : t.prioridad === 'media'
+                    ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40'
+                    : 'bg-[#98c1d9]/20 text-[#3d5a80] ring-[#98c1d9]/40'"
+            >
+              {{ t.prioridad }}
+            </span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </transition>
+</section>
+
 <!-- Pendientes del día -->
 <section v-if="ticketsDelDia.length" class="mt-3 overflow-hidden">
   <div class="border-y border-[#98c1d9]/40 bg-[#e0fbfc]/30 px-3 py-2">
