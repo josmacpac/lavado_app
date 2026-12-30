@@ -9,6 +9,7 @@ import {
   crearCliente,
   crearTicket,
   eliminarTicket,
+  actualizarTicket,
   obtenerAgenda,
   obtenerClientes,
   obtenerComentariosTicket,
@@ -68,6 +69,7 @@ const comentarioTicketTexto = ref('')
 const clienteEditando = ref(null)
 const busquedaClientes = ref('')
 const busquedaPendientes = ref('')
+const soloAbiertos = ref(true)
 const citaEditando = ref(null)
 
 const filtroPendientes = ref('todo')
@@ -211,7 +213,7 @@ const ticketsFiltrados = computed(() => {
   const mesActual = hoyLocal().slice(0, 7)
 
   return tickets.value.filter((t) => {
-    if (t.estado !== 'abierto') return false
+    if (soloAbiertos.value && t.estado !== 'abierto') return false
     if (q && !t.titulo.toLowerCase().includes(q)) return false
     if (filtroPendientes.value === 'semana') {
       if (!t.fecha_vencimiento) return false
@@ -438,15 +440,43 @@ async function guardarTicket() {
       monto: Number(nuevoTicket.value.monto || 0),
       fecha_vencimiento: nuevoTicket.value.fecha_vencimiento || null,
     }
-    await crearTicket(datos)
-    cerrarModalTicket()
-    await cargarTickets()
-    mostrarMensaje('ok', 'Pendiente creado.')
+    if (ticketEditando.value) {
+      await actualizarTicket(ticketEditando.value.id, datos)
+      cerrarModalTicket()
+      await cargarTickets()
+      mostrarMensaje('ok', 'Pendiente actualizado.')
+    } else {
+      await crearTicket(datos)
+      cerrarModalTicket()
+      await cargarTickets()
+      mostrarMensaje('ok', 'Pendiente creado.')
+    }
   } catch (e) {
     mostrarMensaje('error', e.message)
   } finally {
     guardandoTicket.value = false
+    ticketEditando.value = null
   }
+}
+
+function abrirTicketParaEditar(t) {
+  ticketEditando.value = t
+  nuevoTicket.value = {
+    titulo: t.titulo,
+    descripcion: t.descripcion || '',
+    tipo: t.tipo,
+    prioridad: t.prioridad,
+    monto: t.monto || '',
+    fecha_vencimiento: t.fecha_vencimiento || '',
+  }
+  mostrarModalTicket.value = true
+}
+
+function editarDesdeDetalle() {
+  if (!ticketSeleccionado.value) return
+  const t = { ...ticketSeleccionado.value }
+  cerrarModalTicketDetalle()
+  abrirTicketParaEditar(t)
 }
 
 async function verTicket(id) {
@@ -473,6 +503,12 @@ async function resolverTicketAPI(id) {
     return
   }
   ticketParaResolver.value = ticket
+  comentarioTicketTexto.value = ''
+  mostrarModalResolver.value = true
+}
+
+function abrirTicketParaResolver(t) {
+  ticketParaResolver.value = t
   comentarioTicketTexto.value = ''
   mostrarModalResolver.value = true
 }
@@ -1110,54 +1146,83 @@ onUnmounted(() => {
       </template>
 
       <template v-else-if="vista === 'pendientes'">
-        <section class="card p-0 overflow-hidden">
-          <div class="flex items-center justify-between gap-3 border-b border-[#98c1d9]/50 px-4 py-3.5 sm:px-5">
-            <div class="flex items-center gap-2">
-              <h2 class="flex items-center gap-2 text-lg font-bold text-[#293241]">
-                <span class="size-2.5 shrink-0 rounded-full bg-[#3d5a80]" aria-hidden="true"></span>Pendientes
-              </h2>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center gap-2 text-sm hidden sm:flex">
-                <span class="text-[#3d5a80] font-semibold text-xs uppercase">Periodo</span>
-                <div class="inline-flex rounded-full border border-[#98c1d9]/50 overflow-hidden">
-                  <button
-                    v-for="opcion in opcionesFiltroPendientes"
-                    :key="opcion.valor"
-                    type="button"
-                    class="min-h-10 px-3 text-xs font-bold transition active:scale-95"
-                    :class="filtroPendientes === opcion.valor
-                      ? 'bg-[#3d5a80] text-white'
-                      : 'bg-white text-[#3d5a80]'"
-                    :aria-pressed="filtroPendientes === opcion.valor"
-                    @click="filtroPendientes = opcion.valor"
-                  >{{ opcion.texto }}</button>
-                </div>
-              </div>
-              <div class="relative min-w-40">
-                <input
-                  v-model="busquedaPendientes"
-                  type="search"
-                  class="input min-h-10 w-full px-3 text-sm border border-[#98c1d9]/50 rounded-xl focus:border-[#3d5a80] focus:outline-none"
-                  placeholder="Buscar pendiente…"
-                />
-              </div>
+        <section class="p-0 overflow-hidden">
+          <!-- Header: botón Agregar y filtros -->
+          <div class="border-b border-[#98c1d9]/50 px-4 py-3 sm:px-5">
+            <button
+              type="button"
+              class="flex items-center justify-center w-full sm:w-auto min-h-10 rounded-xl bg-[#3d5a80] px-4 text-sm font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]"
+              @click="abrirNuevoTicket"
+            >
+              + Agregar
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
+            <div class="inline-flex rounded-full border border-[#98c1d9]/50 overflow-hidden">
               <button
+                v-for="opcion in opcionesFiltroPendientes"
+                :key="opcion.valor"
                 type="button"
-                class="w-auto min-h-12 rounded-xl bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]"
-                @click="abrirNuevoTicket"
-              >
-                Nuevo pendiente
-              </button>
+                class="min-h-10 px-3 text-xs font-bold transition active:scale-95"
+                :class="filtroPendientes === opcion.valor
+                  ? 'bg-[#3d5a80] text-white'
+                  : 'bg-white text-[#3d5a80]'"
+                :aria-pressed="filtroPendientes === opcion.valor"
+                @click="filtroPendientes = opcion.valor"
+              >{{ opcion.texto }}</button>
+            </div>
+            <div class="flex items-center gap-1 text-sm">
+              <label class="text-[#3d5a80] font-semibold text-xs uppercase cursor-pointer flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  v-model="soloAbiertos"
+                  class="rounded border-[#98c1d9] text-[#3d5a80] focus:ring-[#3d5a80]"
+                />
+                <span>Solo abiertos</span>
+              </label>
+            </div>
+            <div class="relative min-w-40 flex-1">
+              <input
+                v-model="busquedaPendientes"
+                type="search"
+                class="input min-h-10 w-full px-3 text-sm border border-[#98c1d9]/50 rounded-xl focus:border-[#3d5a80] focus:outline-none"
+                placeholder="Buscar pendiente…"
+              />
             </div>
           </div>
 
-          <div class="px-4 py-4 sm:px-5">
+          <!-- Lista de pendientes -->
+          <div class="space-y-2">
             <p v-if="cargandoTickets" class="text-center text-sm text-slate-500 py-8">Cargando pendientes…</p>
             <div v-else-if="!ticketsFiltrados.length" class="px-5 py-8 text-center">
               <p class="text-sm text-[#3d5a80]">No hay pendientes.</p>
             </div>
-            <table v-else class="min-w-full divide-y divide-[#98c1d9]/30">
+
+            <!-- Móvil: lista tipo Historial -->
+            <div v-else class="px-3 py-2 sm:px-3 sm:py-2">
+                <div v-for="t in ticketsFiltrados" :key="t.id" class="flex items-center gap-2 rounded-xl border border-[#98c1d9]/40 bg-white p-2 sm:hidden mb-2 sm:mb-3 mx-1 sm:mx-2" @click="abrirTicketDetalle(t)">
+                <div class="flex-shrink-0 flex flex-col items-center justify-center rounded-lg bg-[#e0fbfc]/50 px-1 py-1 text-[#3d5a80]">
+                  <span class="text-xs font-bold">{{ t.fecha_vencimiento ? Number(t.fecha_vencimiento.slice(8)) : '—' }}</span>
+                  <span class="text-[10px] uppercase">{{ t.fecha_vencimiento ? etiquetaDia(t.fecha_vencimiento) + ' ' + etiquetaMes(t.fecha_vencimiento) : '—' }}</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="font-bold text-[#293241]">{{ t.titulo }}</p>
+                  <p class="truncate text-sm text-[#3d5a80]">{{ t.descripcion || 'Sin descripción' }}</p>
+                </div>
+                <div class="flex items-end gap-2">
+                  <p class="text-right font-bold text-[#293241]">
+                    {{ t.monto > 0 ? `$${t.monto.toLocaleString('es-MX')}` : '—' }}
+                  </p>
+                  <span
+                    class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
+                    :class="t.estado === 'resuelto' ? 'bg-[#98c1d9]/20 text-[#3d5a80] ring-[#98c1d9]/40' : 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40'"
+                  >{{ t.estado }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Desktop: tabla con filtros -->
+            <table class="min-w-full divide-y divide-[#98c1d9]/30 hidden sm:table">
               <thead class="bg-[#e0fbfc]/50">
                 <tr>
                   <th class="text-left text-xs font-semibold text-[#3d5a80] uppercase tracking-wider py-3 px-4">#</th>
@@ -1184,7 +1249,7 @@ onUnmounted(() => {
                           : t.prioridad === 'media'
                           ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40'
                           : 'bg-[#98c1d9]/20 text-[#98c1d9] ring-[#98c1d9]/40'
-                      "
+                    "
                     >{{ t.prioridad }}</span>
                   </td>
                   <td class="py-3 px-4">
@@ -1285,35 +1350,14 @@ onUnmounted(() => {
             <dd class="text-[#293241] whitespace-pre-wrap">{{ ticketSeleccionado.descripcion }}</dd>
           </div>
 
-          <div v-if="ticketSeleccionado?.comentarios && ticketSeleccionado.comentarios.length">
-            <dt class="text-xs font-semibold text-[#3d5a80] uppercase">Comentarios</dt>
-            <ul class="space-y-2">
-              <li v-for="(c, i) in ticketSeleccionado.comentarios" :key="i" class="p-2 rounded-lg bg-[#e0fbfc]/50 text-sm text-[#293241]">
-                <p class="font-bold text-[#3d5a80]">{{ c.texto }}</p>
-                <p class="text-[10px] text-[#3d5a80]/70 mt-1">{{ c.creado_en || '' }}</p>
-              </li>
-            </ul>
-          </div>
-
-          <div v-else class="text-center text-sm text-[#3d5a80]/60 py-3">Sin comentarios aún</div>
-
-          <form class="mt-4 space-y-2" @submit.prevent="agregarComentarioTicketDetalle">
-            <label class="text-xs font-semibold text-[#3d5a80] block">Nuevo comentario</label>
-            <div class="flex gap-2">
-              <input
-                v-model="comentarioTicketTexto"
-                class="flex-1 min-h-10 rounded-xl border border-[#98c1d9]/50 bg-white px-3 py-2 text-[#293241] focus:border-[#3d5a80] focus:outline-none"
-                placeholder="Escribir comentario…"
-              />
-              <button
-                type="submit"
-                class="min-h-10 rounded-xl bg-[#3d5a80] px-4 text-xs font-bold text-white active:scale-[0.99]"
-                :disabled="!comentarioTicketTexto.trim()"
-              >Agregar</button>
-            </div>
-          </form>
-
           <div class="mt-4 flex gap-2">
+            <button
+              type="button"
+              class="flex-1 min-h-10 rounded-xl bg-[#3d5a80] px-3 text-xs font-bold text-white active:scale-[0.99]"
+              @click="editarDesdeDetalle()"
+            >
+              Editar
+            </button>
             <button
               v-if="ticketSeleccionado?.estado === 'abierto'"
               type="button"
@@ -1588,7 +1632,7 @@ onUnmounted(() => {
           <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:gap-3">
             <button type="button" class="btn-secondary flex-1" @click="cerrarModalTicket">Cancelar</button>
             <button type="submit" class="btn-primary flex-1" :disabled="guardandoTicket">
-              {{ guardandoTicket ? 'Guardando…' : 'Crear pendiente' }}
+              {{ guardandoTicket ? 'Guardando…' : ticketEditando ? 'Actualizar pendiente' : 'Crear pendiente' }}
             </button>
           </div>
         </form>

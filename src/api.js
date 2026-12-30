@@ -46,6 +46,9 @@ export const crearCita = (cita) =>
 export const actualizarCita = (id, cambios) =>
   api(`/agenda/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) })
 
+export const actualizarTicket = (id, cambios) =>
+  api(`/tickets/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) })
+
 export const cambiarEstadoCita = (id, estado) =>
   api(`/agenda/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) })
 
