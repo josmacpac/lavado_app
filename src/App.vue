@@ -86,6 +86,7 @@ let offUnauthorized = null
 
 // --- Vistas: agenda por día e historial de servicios ---
 const vista = ref('agenda')
+const menuConfiguracion = ref(false)
 const diaSeleccionado = ref(hoyLocal())
 const anclaStrip = ref(hoyLocal())
 const stripRef = ref(null)
@@ -189,6 +190,8 @@ function claseEstado(estado) {
 const citasPendientes = computed(() =>
   agenda.value.filter((c) => c.estado === 'programada' || c.estado === 'en_curso').length,
 )
+
+const ticketsPendientes = computed(() => tickets.value.filter((t) => t.estado === 'abierto').length)
 
 // --- Agenda por día ---
 const diasStrip = computed(() => {
@@ -791,45 +794,64 @@ onUnmounted(() => {
   </div>
   <div v-else class="min-h-screen bg-white text-slate-800">
     <header class="bg-white border-b border-gray-200 text-[#293241] sm:sticky sm:top-0 sm:z-40 sm:shadow-sm">
-      <div class="mx-auto flex max-w-6xl gap-3 px-3 pt-2 pb-2 sm:flex-row sm:items-center sm:justify-between sm:py-5">
-        <!-- Línea superior: CasaLog a la izquierda, Usuarios y Salir a la derecha -->
-        <div class="flex w-full sm:w-auto flex-col sm:flex-row items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="min-w-0">
-              <h1 class="text-xl font-bold leading-tight tracking-tight sm:text-3xl text-[#293241]">CasaLog</h1>
-              <p class="mt-0.5 text-sm text-[#3d5a80]">Clientes, agenda y servicios</p>
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 pt-2 pb-2 sm:py-3.5 flex-wrap">
+        <!-- Cards centro: Pendientes e Ingresos lado a lado -->
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+          <div class="min-w-0 rounded-[var(--radius-md)] border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-[6rem] sm:px-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Pendientes</p>
+            <div class="flex items-baseline justify-center gap-2">
+              <p class="text-lg font-bold leading-tight sm:text-xl text-[#3d5a80]">{{ citasPendientes }}</p>
+              <p class="text-lg font-bold leading-tight sm:text-xl text-[#ee6c4d]">{{ ticketsPendientes }}</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 sm:gap-3">
-            <button type="button" class="flex items-center gap-1 px-3 py-1.5 text-[#3d5a80] font-semibold text-sm" @click="cambiarVista('usuarios')">
-              <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-            </button>
-            <button type="button" class="rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25" @click="cerrarSesion">
-              Salir
-            </button>
-          </div>
-        </div>
-        <!-- Tarjetas (móvil: debajo; escritorio: centro) -->
-        <div class="w-full sm:w-auto mt-3 sm:mt-0 sm:mx-auto flex flex-col sm:flex-row gap-2 sm:gap-3">
-          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4 flex-1">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Pendientes</p>
-            <p class="text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ citasPendientes }}</p>
-          </div>
-          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4 flex-1" title="Ingresos de la semana en curso (lunes a domingo)">
+          <div class="min-w-0 rounded-[var(--radius-md)] border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-[6rem] sm:px-4" title="Ingresos de la semana en curso (lunes a domingo)">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Ingresos semana</p>
             <p class="truncate text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
+          </div>
+        </div>
+        <!-- Icono configuración derecha -->
+        <div class="relative flex items-center shrink-0">
+          <button
+            type="button"
+            class="p-2 text-[#3d5a80] hover:bg-[#3d5a80]/10 rounded-lg transition"
+            @click="menuConfiguracion = !menuConfiguracion"
+            aria-label="Configuración"
+            :aria-expanded="menuConfiguracion"
+          >
+            <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51-1z"></path></svg>
+          </button>
+          <div
+            v-if="menuConfiguracion"
+            class="absolute right-0 mt-2 w-48 rounded-xl border border-gray-200 bg-white shadow-lg py-2 z-50"
+          >
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#293241] hover:bg-[#3d5a80]/10 hover:text-[#3d5a80] transition"
+              @click="cambiarVista('usuarios'); menuConfiguracion = false"
+            >
+              <svg class="size-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <span>Usuarios</span>
+            </button>
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#293241] hover:bg-[#3d5a80]/10 hover:text-[#3d5a80] transition"
+              @click="cerrarSesion(); menuConfiguracion = false"
+            >
+              <svg class="size-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg>
+              <span>Cerrar sesión</span>
+            </button>
           </div>
         </div>
       </div>
     </header>
 
-    <main class="mx-auto max-w-6xl space-y-4 px-3 py-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:space-y-6 sm:px-4 sm:py-6 sm:pb-6">
+    <main class="mx-auto max-w-6xl space-y-3 px-3 py-3.5 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:space-y-5 sm:px-4 sm:py-5 sm:pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       <div
         v-if="mensaje"
-        class="flex items-start justify-between gap-2 rounded-2xl px-4 py-3 shadow-sm ring-1"
+        class="flex items-start justify-between gap-2 rounded-[var(--radius-lg)] px-4 py-2.5 shadow-sm ring-1"
         :class="mensaje.tipo === 'ok' ? 'bg-mint-100 text-mint-800 ring-mint-600/20' : 'bg-rose-100 text-rose-800 ring-rose-200'"
       >
-        <p class="pt-2 text-sm font-semibold">{{ mensaje.texto }}</p>
+        <p class="pt-1 text-sm font-semibold">{{ mensaje.texto }}</p>
         <button type="button" class="icon-btn -mr-2 bg-transparent" @click="mensaje = null" aria-label="Cerrar mensaje">×</button>
       </div>
 
@@ -873,17 +895,17 @@ onUnmounted(() => {
 
       <template v-if="vista === 'agenda'">
         <section id="seccion-agenda" class="card scroll-mt-4 overflow-hidden p-0 sm:scroll-mt-24">
-          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
+          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3 sm:px-5">
             <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
               <span class="size-2.5 shrink-0 rounded-full bg-primary-500" aria-hidden="true"></span>Agenda
             </h2>
-            <button type="button" class="btn-secondary min-h-11 px-4 text-sm" :disabled="cargando" @click="cargarTodo">
+            <button type="button" class="btn-secondary min-h-[var(--control-h)] px-4 text-sm" :disabled="cargando" @click="cargarTodo">
               {{ cargando ? 'Cargando…' : 'Actualizar' }}
             </button>
           </div>
 
           <!-- Selector de día: filtro por fecha + días deslizable -->
-          <div class="px-4 pt-4 sm:px-5">
+          <div class="px-4 pt-3 sm:px-5">
             <div class="flex items-end justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-[#3d5a80]">Día</p>
@@ -892,18 +914,18 @@ onUnmounted(() => {
               <div class="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  class="btn-secondary min-h-11 px-3.5 text-sm"
+                  class="btn-secondary min-h-[var(--control-h)] px-3.5 text-sm"
                   :disabled="diaSeleccionado === hoyLocal()"
                   @click="irAHoy"
                 >Hoy</button>
                 <div>
                   <label class="sr-only" for="filtro-fecha">Seleccionar fecha</label>
-                  <input id="filtro-fecha" v-model="diaSeleccionado" type="date" class="input min-h-11 w-auto px-2.5" />
+                  <input id="filtro-fecha" v-model="diaSeleccionado" type="date" class="input min-h-[var(--control-h)] w-auto px-2.5" />
                 </div>
               </div>
             </div>
 
-            <div class="mt-3 flex items-center gap-1.5">
+            <div class="mt-2.5 flex items-center gap-1.5">
               <div ref="stripRef" class="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto py-0.5 px-2 sm:px-0">
                 <button
                   v-for="fecha in diasStrip"
@@ -912,7 +934,7 @@ onUnmounted(() => {
                   :data-fecha="fecha"
                   :aria-label="formatearFecha(fecha)"
                   :aria-pressed="fecha === diaSeleccionado"
-                  class="flex w-[4.25rem] shrink-0 flex-col items-center rounded-2xl border-2 px-1 py-2 transition active:scale-95"
+                  class="flex w-[4rem] shrink-0 flex-col items-center rounded-[var(--radius-lg)] border-2 px-1 py-2 transition active:scale-95"
                   :class="fecha === diaSeleccionado
                     ? 'border-transparent bg-[#ee6c4d] text-white shadow-card'
                     : fecha === hoyLocal()
@@ -937,55 +959,71 @@ onUnmounted(() => {
             <p class="mt-1.5 text-center text-[11px] text-slate-400 sm:hidden">Desliza para ver otros días</p>
           </div>
 
-          <!-- Pendientes (tickets abiertos) arriba de la agenda -->
-          <section v-if="ticketsDelDia.length" class="card overflow-hidden">
-            <div class="border-b border-[#98c1d9]/50 px-4 py-3 sm:px-5">
-              <h3 class="flex items-center gap-2 text-sm font-bold text-[#3d5a80]">
-                <span class="size-2 shrink-0 rounded-full bg-[#ee6c4d]" aria-hidden="true"></span>
-                Pendientes
-              </h3>
-            </div>
-            <ul class="divide-y divide-[#98c1d9]/20">
-              <li v-for="t in ticketsDelDia" :key="t.id" class="px-4 py-3 sm:px-5">
-                <button
-                  type="button"
-                  class="flex w-full items-center justify-between gap-3 bg-[#e0fbfc]/40 rounded-xl p-3 sm:p-4 transition hover:bg-[#e0fbfc]/60"
-                  @click="abrirTicketDetalle(t)"
-                >
-                  <div class="min-w-0 flex-1">
-                    <p class="font-bold text-[#293241]">{{ t.titulo }}</p>
-                    <p class="truncate text-sm text-[#3d5a80]">{{ t.descripcion || 'Sin descripción' }}</p>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span
-                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1"
-                      :class="t.prioridad === 'alta' ? 'bg-[#ee6c4d]/20 text-[#ee6c4d] ring-[#ee6c4d]/40' : t.prioridad === 'media' ? 'bg-[#3d5a80]/20 text-[#3d5a80] ring-[#3d5a80]/40' : 'bg-[#98c1d9]/20 text-[#98c1d9] ring-[#98c1d9]/40'"
-                    >{{ t.prioridad }}</span>
-                  </div>
-                </button>
-              </li>
-            </ul>
-          </section>
+          
+<!-- Pendientes (tickets abiertos) arriba de la agenda -->
+<!-- Pendientes del día -->
+<section v-if="ticketsDelDia.length" class="mt-3 overflow-hidden">
+  <div class="border-y border-[#98c1d9]/40 bg-[#e0fbfc]/30 px-3 py-2">
+    <h3 class="flex items-center gap-2 text-sm font-bold text-[#3d5a80]">
+      <span class="size-2 shrink-0 rounded-full bg-[#ee6c4d]"></span>
+      Pendientes
+      <span class="text-xs font-medium text-slate-500">
+        ({{ ticketsDelDia.length }})
+      </span>
+    </h3>
+  </div>
 
-          <p v-if="cargando" class="px-5 py-10 text-center text-sm text-slate-500">Cargando citas…</p>
-          <div v-else-if="!citasDelDia.length && !ticketsDelDia.length" class="px-5 py-8 text-center">
+  <ul class="divide-y divide-[#98c1d9]/30">
+    <li v-for="t in ticketsDelDia" :key="t.id">
+      <button
+        type="button"
+        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#e0fbfc]/40"
+        @click="abrirTicketDetalle(t)"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-bold leading-tight text-[#293241]">
+            {{ t.titulo }}
+          </p>
+          <p class="mt-1 truncate text-xs text-[#3d5a80]">
+            {{ t.descripcion || 'Sin descripción' }}
+          </p>
+        </div>
+
+        <span
+          class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ring-1"
+          :class="t.prioridad === 'alta'
+            ? 'bg-[#ee6c4d]/15 text-[#c6533b] ring-[#ee6c4d]/40'
+            : t.prioridad === 'media'
+              ? 'bg-[#3d5a80]/10 text-[#3d5a80] ring-[#3d5a80]/30'
+              : 'bg-[#98c1d9]/20 text-[#3d5a80] ring-[#98c1d9]/40'"
+        >
+          {{ t.prioridad }}
+        </span>
+      </button>
+    </li>
+  </ul>
+</section>
+
+
+          <p v-if="cargando" class="px-5 py-6 text-center text-sm text-slate-500">Cargando citas…</p>
+          <div v-else-if="!citasDelDia.length && !ticketsDelDia.length" class="px-5 py-6 text-center">
             <p class="text-sm text-[#3d5a80]">Sin citas ni pendientes este día.</p>
           </div>
           <div v-else>
-            <div class="mt-4 border-y border-[#98c1d9]/50 bg-[#e0fbfc]/50 px-4 py-2.5 sm:px-5">
+            <div class="mt-3 border-y border-[#98c1d9]/50 bg-[#e0fbfc]/50 px-4 py-2 sm:px-5">
               <p class="font-semibold text-[#3d5a80]">
                 Citas del {{ formatearFecha(diaSeleccionado) }}
                 <span class="font-medium text-[#293241]">({{ citasDelDia.length }})</span>
               </p>
             </div>
-            <ul class="space-y-2.5 bg-mist-light/60 p-3 sm:space-y-3 sm:p-4">
+            <ul class="space-y-2 bg-mist-light/60 p-2.5 sm:space-y-2.5 sm:p-3.5">
               <li v-for="cita in citasDelDia" :key="cita.id">
                 <button
                   type="button"
-                  class="flex w-full gap-3 rounded-2xl border border-mist bg-white p-3.5 text-left shadow-sm transition active:scale-[0.99] hover:border-aqua-dark/40 sm:p-4"
+                  class="flex w-full gap-3 rounded-[var(--radius-lg)] border border-mist bg-white p-3 text-left shadow-sm transition active:scale-[0.99] hover:border-aqua-dark/40 sm:p-3.5"
                   @click="abrirCita(cita)"
                 >
-                  <div class="w-16 shrink-0 self-start rounded-xl border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
+                  <div class="w-16 shrink-0 self-start rounded-[var(--radius-md)] border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
                     <p class="text-base font-bold leading-none text-[#293241]">{{ cita.hora }}</p>
                     <p class="mt-1.5 text-[11px] font-medium leading-tight text-[#3d5a80]">{{ etiquetaDia(cita.fecha) }} {{ Number(cita.fecha.slice(8)) }}</p>
                   </div>
@@ -1004,47 +1042,47 @@ onUnmounted(() => {
         </section>
 
         <section class="card">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <button type="button" class="w-full min-h-12 rounded-xl bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]" @click="abrirNuevoCliente">+ Agregar cliente</button>
-            <button type="button" class="w-full min-h-12 rounded-xl bg-[#ee6c4d] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="abrirNuevaCita">+ Agregar cita</button>
-            <button type="button" class="w-full min-h-12 rounded-xl bg-[#98c1d9] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#8bb9ce]" @click="abrirNuevoTicket">+ Nuevo pendiente</button>
+          <div class="grid gap-2.5 sm:grid-cols-2">
+            <button type="button" class="w-full min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]" @click="abrirNuevoCliente">+ Agregar cliente</button>
+            <button type="button" class="w-full min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#ee6c4d] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="abrirNuevaCita">+ Agregar cita</button>
+            <button type="button" class="w-full min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#98c1d9] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#8bb9ce]" @click="abrirNuevoTicket">+ Nuevo pendiente</button>
           </div>
-          <p class="mt-3 text-center text-xs text-slate-500">Agrega un cliente, agenda su cita y al tocarla registra el servicio.</p>
+          <p class="mt-2.5 text-center text-xs text-slate-500">Agrega un cliente, agenda su cita y al tocarla registra el servicio.</p>
         </section>
       </template>
 
       <template v-else-if="vista === 'clientes'">
         <section class="card p-0 overflow-hidden">
-          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
+          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3 sm:px-5">
             <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
               <span class="size-2.5 shrink-0 rounded-full bg-aqua-dark" aria-hidden="true"></span>Clientes ({{ clientes.length }})
             </h2>
-            <button type="button" class="btn-primary min-h-11 px-4 text-sm" @click="abrirNuevoCliente">+ Agregar</button>
+            <button type="button" class="btn-primary min-h-[var(--control-h)] px-4 text-sm" @click="abrirNuevoCliente">+ Agregar</button>
           </div>
 
-          <div class="px-4 pt-4 sm:px-5">
+          <div class="px-4 pt-3 sm:px-5">
             <label class="sr-only" for="buscar-cliente">Buscar cliente</label>
             <input
               id="buscar-cliente"
               v-model="busquedaClientes"
               type="search"
-              class="input"
+              class="input min-h-[var(--control-h)]"
               placeholder="Buscar por nombre, domicilio o teléfono…"
               autocomplete="off"
             />
           </div>
 
-          <p v-if="cargando" class="px-5 py-10 text-center text-sm text-slate-500">Cargando clientes…</p>
-          <div v-else-if="!clientes.length" class="px-5 py-8 text-center">
+          <p v-if="cargando" class="px-5 py-6 text-center text-sm text-slate-500">Cargando clientes…</p>
+          <div v-else-if="!clientes.length" class="px-5 py-6 text-center">
             <p class="text-sm text-slate-500">Todavía no hay clientes.</p>
-            <button type="button" class="btn-primary mt-3.5" @click="abrirNuevoCliente">Agregar el primero</button>
+            <button type="button" class="btn-primary mt-3" @click="abrirNuevoCliente">Agregar el primero</button>
           </div>
-          <div v-else-if="!clientesFiltrados.length" class="px-5 py-8 text-center">
+          <div v-else-if="!clientesFiltrados.length" class="px-5 py-6 text-center">
             <p class="text-sm text-slate-500">Sin resultados para “{{ busquedaClientes }}”.</p>
-            <button type="button" class="btn-secondary mt-3.5" @click="busquedaClientes = ''">Limpiar búsqueda</button>
+            <button type="button" class="btn-secondary mt-3" @click="busquedaClientes = ''">Limpiar búsqueda</button>
           </div>
           <ul v-else class="divide-y divide-mist px-4 pb-2 sm:px-5">
-            <li v-for="cliente in clientesFiltrados" :key="cliente.id" class="flex items-center justify-between gap-3 py-3.5">
+            <li v-for="cliente in clientesFiltrados" :key="cliente.id" class="flex items-center justify-between gap-3 py-3">
               <div class="min-w-0 flex-1">
                 <p class="font-bold text-slate-800">{{ cliente.nombre }}</p>
                 <p class="truncate text-sm text-slate-500">{{ cliente.domicilio || 'Sin domicilio' }}</p>
@@ -1057,7 +1095,7 @@ onUnmounted(() => {
               <div class="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  class="btn-secondary min-h-11 px-3.5 text-sm"
+                  class="btn-secondary min-h-[var(--control-h)] px-3.5 text-sm"
                   :aria-label="`Editar contacto de ${cliente.nombre}`"
                   @click="abrirEditarCliente(cliente)"
                 >Editar</button>
@@ -1070,22 +1108,22 @@ onUnmounted(() => {
 
       <template v-else-if="vista === 'historial'">
         <section class="card p-0 overflow-hidden">
-          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3.5 sm:px-5">
+          <div class="flex items-center justify-between gap-3 border-b border-mist px-4 py-3 sm:px-5">
             <h2 class="flex items-center gap-2 text-lg font-bold text-primary-900">
               <span class="size-2.5 shrink-0 rounded-full bg-[#3d5a80]" aria-hidden="true"></span>Historial de servicios
             </h2>
-            <button type="button" class="btn-secondary min-h-11 px-4 text-sm" :disabled="cargandoServicios" @click="cargarServicios">
+            <button type="button" class="btn-secondary min-h-[var(--control-h)] px-4 text-sm" :disabled="cargandoServicios" @click="cargarServicios">
               {{ cargandoServicios ? 'Cargando…' : 'Actualizar' }}
             </button>
           </div>
 
-          <div class="px-4 pt-4 sm:px-5">
+          <div class="px-4 pt-3 sm:px-5">
             <div class="flex flex-wrap gap-2" role="group" aria-label="Periodo del historial">
               <button
                 v-for="opcion in opcionesFiltroHistorial"
                 :key="opcion.valor"
                 type="button"
-                class="min-h-11 rounded-full px-4 text-sm font-bold transition active:scale-95"
+                class="min-h-[var(--control-h)] rounded-full px-4 text-sm font-bold transition active:scale-95"
                 :class="filtroHistorial === opcion.valor
                   ? 'bg-[#3d5a80] text-white'
                   : 'bg-white text-primary-800 ring-2 ring-mist-dark/60 hover:ring-aqua-dark/50'"
@@ -1094,12 +1132,12 @@ onUnmounted(() => {
               >{{ opcion.texto }}</button>
             </div>
 
-            <div class="mt-3.5 grid grid-cols-2 gap-2.5">
-              <div class="rounded-2xl bg-mist p-3.5 text-center ring-1 ring-aqua-dark/20">
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <div class="rounded-[var(--radius-lg)] bg-mist p-3 text-center ring-1 ring-aqua-dark/20">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-primary-700/70">Servicios</p>
                 <p class="text-xl font-bold leading-tight text-primary-900">{{ servicios.length }}</p>
               </div>
-              <div class="rounded-2xl bg-mint-100 p-3.5 text-center ring-1 ring-mint-600/20">
+              <div class="rounded-[var(--radius-lg)] bg-mint-100 p-3 text-center ring-1 ring-mint-600/20">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-mint-800/80">Total pagado</p>
                 <p class="truncate text-xl font-bold leading-tight text-mint-800">{{ dinero(totalHistorial) }}</p>
               </div>
@@ -1107,20 +1145,20 @@ onUnmounted(() => {
             <p class="mt-2 text-center text-xs font-medium capitalize text-slate-500">{{ periodoHistorialTexto }}</p>
           </div>
 
-          <p v-if="cargandoServicios" class="px-5 py-10 text-center text-sm text-slate-500">Cargando servicios…</p>
-          <div v-else-if="!servicios.length" class="px-5 py-8 text-center">
+          <p v-if="cargandoServicios" class="px-5 py-6 text-center text-sm text-slate-500">Cargando servicios…</p>
+          <div v-else-if="!servicios.length" class="px-5 py-6 text-center">
             <p class="text-sm text-slate-500">Sin servicios realizados en este periodo.</p>
             <button
               v-if="filtroHistorial !== 'todo'"
               type="button"
-              class="btn-primary mt-3.5"
+              class="btn-primary mt-3"
               @click="cambiarFiltroHistorial('todo')"
             >Ver todo el historial</button>
           </div>
-          <ul v-else class="space-y-2.5 bg-mist-light/60 p-3 sm:space-y-3 sm:p-4">
+          <ul v-else class="space-y-2 bg-mist-light/60 p-2.5 sm:space-y-2.5 sm:p-3">
             <li v-for="s in servicios" :key="s.id">
-              <article class="flex items-center gap-3 rounded-2xl border border-mist bg-white p-3.5 shadow-sm sm:p-4">
-                <div class="w-16 shrink-0 self-start rounded-xl border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
+              <article class="flex items-center gap-3 rounded-[var(--radius-lg)] border border-mist bg-white p-3 shadow-sm sm:p-2.5">
+                <div class="w-16 shrink-0 self-start rounded-[var(--radius-md)] border border-[#98c1d9]/40 bg-white px-2 py-2 text-center ring-1 ring-[#3d5a80]/20">
                   <p class="text-base font-bold leading-none text-primary-700">{{ Number(s.realizado_en.slice(8, 10)) }}</p>
                   <p class="mt-1 text-[11px] font-medium leading-tight text-slate-500">
                     {{ etiquetaDia(s.realizado_en.slice(0, 10)) }} {{ etiquetaMes(s.realizado_en.slice(0, 10)) }}
@@ -1151,7 +1189,7 @@ onUnmounted(() => {
           <div class="border-b border-[#98c1d9]/50 px-4 py-3 sm:px-5">
             <button
               type="button"
-              class="flex items-center justify-center w-full sm:w-auto min-h-10 rounded-xl bg-[#3d5a80] px-4 text-sm font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]"
+              class="flex items-center justify-center w-full sm:w-auto min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#3d5a80] px-4 text-sm font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]"
               @click="abrirNuevoTicket"
             >
               + Agregar
@@ -1163,7 +1201,7 @@ onUnmounted(() => {
                 v-for="opcion in opcionesFiltroPendientes"
                 :key="opcion.valor"
                 type="button"
-                class="min-h-10 px-3 text-xs font-bold transition active:scale-95"
+                class="min-h-[calc(var(--control-h)-0.25rem)] px-3 text-xs font-bold transition active:scale-95"
                 :class="filtroPendientes === opcion.valor
                   ? 'bg-[#3d5a80] text-white'
                   : 'bg-white text-[#3d5a80]'"
@@ -1185,7 +1223,7 @@ onUnmounted(() => {
               <input
                 v-model="busquedaPendientes"
                 type="search"
-                class="input min-h-10 w-full px-3 text-sm border border-[#98c1d9]/50 rounded-xl focus:border-[#3d5a80] focus:outline-none"
+                class="input min-h-[calc(var(--control-h)-0.25rem)] w-full px-3 text-sm border border-[#98c1d9]/50 rounded-[var(--radius-md)] focus:border-[#3d5a80] focus:outline-none"
                 placeholder="Buscar pendiente…"
               />
             </div>
@@ -1193,8 +1231,8 @@ onUnmounted(() => {
 
           <!-- Lista de pendientes -->
           <div class="space-y-2">
-            <p v-if="cargandoTickets" class="text-center text-sm text-slate-500 py-8">Cargando pendientes…</p>
-            <div v-else-if="!ticketsFiltrados.length" class="px-5 py-8 text-center">
+            <p v-if="cargandoTickets" class="text-center text-sm text-slate-500 py-6">Cargando pendientes…</p>
+            <div v-else-if="!ticketsFiltrados.length" class="px-5 py-6 text-center">
               <p class="text-sm text-[#3d5a80]">No hay pendientes.</p>
             </div>
 
@@ -1298,7 +1336,7 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="`Detalle de ${ticketSeleccionado?.titulo}`"
-        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
         <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#3d5a80] sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
@@ -1353,7 +1391,7 @@ onUnmounted(() => {
           <div class="mt-4 flex gap-2">
             <button
               type="button"
-              class="flex-1 min-h-10 rounded-xl bg-[#3d5a80] px-3 text-xs font-bold text-white active:scale-[0.99]"
+              class="flex-1 min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#3d5a80] px-3 text-xs font-bold text-white active:scale-[0.99]"
               @click="editarDesdeDetalle()"
             >
               Editar
@@ -1361,14 +1399,14 @@ onUnmounted(() => {
             <button
               v-if="ticketSeleccionado?.estado === 'abierto'"
               type="button"
-              class="flex-1 min-h-10 rounded-xl bg-[#ee6c4d] px-3 text-xs font-bold text-white active:scale-[0.99]"
+              class="flex-1 min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#ee6c4d] px-3 text-xs font-bold text-white active:scale-[0.99]"
               @click="resolverDesdeDetalle()"
             >
               Marcar como resuelto
             </button>
             <button
               type="button"
-              class="flex-1 min-h-10 rounded-xl border border-[#98c1d9]/50 bg-white px-3 text-xs font-bold text-[#3d5a80] active:scale-[0.99]"
+              class="flex-1 min-h-[var(--control-h)] rounded-[var(--radius-md)] border border-[#98c1d9]/50 bg-white px-3 text-xs font-bold text-[#3d5a80] active:scale-[0.99]"
               @click="borrarTicket(ticketSeleccionado.value.id)"
             >
               Eliminar
@@ -1405,12 +1443,12 @@ onUnmounted(() => {
         <div class="mt-6 flex gap-2">
           <button
             type="button"
-            class="flex-1 min-h-11 rounded-xl border border-[#98c1d9]/50 bg-white px-4 text-sm font-bold text-[#3d5a80] active:scale-[0.99]"
+            class="flex-1 min-h-[var(--control-h)] rounded-[var(--radius-md)] border border-[#98c1d9]/50 bg-white px-4 text-sm font-bold text-[#3d5a80] active:scale-[0.99]"
             @click="mostrarModalResolver = false"
           >Cancelar</button>
           <button
             type="button"
-            class="flex-1 min-h-11 rounded-xl bg-[#3d5a80] px-4 text-sm font-bold text-white active:scale-[0.99]"
+            class="flex-1 min-h-[var(--control-h)] rounded-[var(--radius-md)] bg-[#3d5a80] px-4 text-sm font-bold text-white active:scale-[0.99]"
             @click="confirmarResolverTicket"
             :disabled="guardandoTicket || !comentarioTicketTexto.trim()"
           >
@@ -1492,7 +1530,7 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="clienteEditando ? 'Editar cliente' : 'Agregar cliente'"
-        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
         <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-mist-dark sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
@@ -1532,7 +1570,7 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="citaEditando ? 'Editar cita' : 'Agregar cita'"
-        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
         <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-mist-dark sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
@@ -1585,7 +1623,7 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="ticketEditando ? 'Editar pendiente' : 'Nuevo pendiente'"
-        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
         <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#3d5a80] sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
@@ -1649,7 +1687,7 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         aria-label="Detalle de la cita"
-        class="max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[1.75rem] sm:pt-5"
+        class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
         <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-mist-dark sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
@@ -1751,7 +1789,7 @@ onUnmounted(() => {
         <button
           v-if="!servicioDeCita && (citaSeleccionada.estado === 'programada' || citaSeleccionada.estado === 'en_curso')"
           type="button"
-          class="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-rose-200 bg-white px-4 text-base font-bold text-rose-600 transition active:scale-[0.99] hover:bg-rose-50"
+          class="mt-4 flex min-h-[var(--control-h)] w-full items-center justify-center rounded-[var(--radius-md)] border-2 border-rose-200 bg-white px-4 text-base font-bold text-rose-600 transition active:scale-[0.99] hover:bg-rose-50"
           @click="cancelarCita"
         >
           Cancelar esta cita
