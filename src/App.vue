@@ -755,27 +755,33 @@ onUnmounted(() => {
   </div>
   <div v-else class="min-h-screen bg-white text-slate-800">
     <header class="bg-white border-b border-gray-200 text-[#293241] sm:sticky sm:top-0 sm:z-40 sm:shadow-sm">
-      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:flex-row sm:items-center sm:justify-between sm:py-5">
-        <div class="flex items-center gap-3">
-          <div class="min-w-0">
-            <h1 class="text-xl font-bold leading-tight tracking-tight sm:text-3xl text-[#293241]">CasaLog</h1>
-            <p class="mt-0.5 text-sm text-[#3d5a80]">Clientes, agenda y servicios</p>
+      <div class="mx-auto flex max-w-6xl gap-3 px-3 pt-2 pb-2 sm:flex-row sm:items-center sm:justify-between sm:py-5">
+        <!-- Línea superior: CasaLog a la izquierda, Usuarios y Salir a la derecha -->
+        <div class="flex w-full sm:w-auto flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold leading-tight tracking-tight sm:text-3xl text-[#293241]">CasaLog</h1>
+              <p class="mt-0.5 text-sm text-[#3d5a80]">Clientes, agenda y servicios</p>
+            </div>
           </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
-          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Pendientes</p>
-            <p class="text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ citasPendientes }}</p>
-          </div>
-          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4" title="Ingresos de la semana en curso (lunes a domingo)">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Ingresos semana</p>
-            <p class="truncate text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
-          </div>
-          <div class="col-span-2 flex items-center justify-center gap-2 sm:col-auto">
-            <span class="hidden text-sm font-semibold text-white/90 sm:inline">{{ sesion?.usuario }}</span>
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button type="button" class="flex items-center gap-1 px-3 py-1.5 text-[#3d5a80] font-semibold text-sm" @click="cambiarVista('usuarios')">
+              <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </button>
             <button type="button" class="rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25" @click="cerrarSesion">
               Salir
             </button>
+          </div>
+        </div>
+        <!-- Tarjetas (móvil: debajo; escritorio: centro) -->
+        <div class="w-full sm:w-auto mt-3 sm:mt-0 sm:mx-auto flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4 flex-1">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Pendientes</p>
+            <p class="text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ citasPendientes }}</p>
+          </div>
+          <div class="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center sm:min-w-28 sm:px-4 flex-1" title="Ingresos de la semana en curso (lunes a domingo)">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-[#3d5a80]">Ingresos semana</p>
+            <p class="truncate text-lg font-bold leading-tight sm:text-xl text-[#293241]">{{ resumen ? dinero(resumen.ingresos) : '—' }}</p>
           </div>
         </div>
       </div>
@@ -818,15 +824,6 @@ onUnmounted(() => {
             :class="vista === 'historial' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
             @click="cambiarVista('historial')"
           >Historial</button>
-          <button
-            v-if="esAdmin"
-            type="button"
-            role="tab"
-            :aria-selected="vista === 'usuarios'"
-            class="min-h-11 rounded-full px-6 text-sm font-bold transition"
-            :class="vista === 'usuarios' ? 'bg-[#3d5a80] text-white font-bold' : 'text-[#293241] hover:text-[#3d5a80]'"
-            @click="cambiarVista('usuarios')"
-          >Usuarios</button>
           <button
             type="button"
             role="tab"
@@ -871,8 +868,7 @@ onUnmounted(() => {
             </div>
 
             <div class="mt-3 flex items-center gap-1.5">
-              <button type="button" class="icon-btn" @click="irADia(-1)" aria-label="Día anterior">‹</button>
-              <div ref="stripRef" class="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto py-0.5">
+              <div ref="stripRef" class="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto py-0.5 px-2 sm:px-0">
                 <button
                   v-for="fecha in diasStrip"
                   :key="fecha"
@@ -901,7 +897,6 @@ onUnmounted(() => {
                   </span>
                 </button>
               </div>
-              <button type="button" class="icon-btn" @click="irADia(1)" aria-label="Día siguiente">›</button>
             </div>
             <p class="mt-1.5 text-center text-[11px] text-slate-400 sm:hidden">Desliza para ver otros días</p>
           </div>
@@ -939,7 +934,6 @@ onUnmounted(() => {
           <p v-if="cargando" class="px-5 py-10 text-center text-sm text-slate-500">Cargando citas…</p>
           <div v-else-if="!citasDelDia.length && !ticketsDelDia.length" class="px-5 py-8 text-center">
             <p class="text-sm text-[#3d5a80]">Sin citas ni pendientes este día.</p>
-            <button type="button" class="mt-3.5 min-h-12 rounded-xl bg-[#ee6c4d] px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="agendarEsteDia">Agendar cita este día</button>
           </div>
           <div v-else>
             <div class="mt-4 border-y border-[#98c1d9]/50 bg-[#e0fbfc]/50 px-4 py-2.5 sm:px-5">
@@ -977,6 +971,7 @@ onUnmounted(() => {
           <div class="grid gap-3 sm:grid-cols-2">
             <button type="button" class="w-full min-h-12 rounded-xl bg-[#3d5a80] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241]" @click="abrirNuevoCliente">+ Agregar cliente</button>
             <button type="button" class="w-full min-h-12 rounded-xl bg-[#ee6c4d] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#e25a3c]" @click="abrirNuevaCita">+ Agregar cita</button>
+            <button type="button" class="w-full min-h-12 rounded-xl bg-[#98c1d9] px-4 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#8bb9ce]" @click="abrirNuevoTicket">+ Nuevo pendiente</button>
           </div>
           <p class="mt-3 text-center text-xs text-slate-500">Agrega un cliente, agenda su cita y al tocarla registra el servicio.</p>
         </section>
@@ -1412,7 +1407,7 @@ onUnmounted(() => {
             <circle cx="9" cy="8" r="3.5" /><path d="M3 20c.8-3.2 3-5 6-5s5.2 1.8 6 5" /><circle cx="17" cy="9" r="2.5" /><path d="M16 15.2c2.4.3 4 1.8 4.6 4.3" />
           </svg>
           Clientes
-          <span class="h-1 w-8 rounded-full" :class="vista === 'clientes' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'clientes' ? 'bg-[#98c1d9]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
         <button
           type="button"
@@ -1425,21 +1420,7 @@ onUnmounted(() => {
             <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
           </svg>
           Historial
-          <span class="h-1 w-8 rounded-full" :class="vista === 'historial' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
-        </button>
-        <button
-          v-if="esAdmin"
-          type="button"
-          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition"
-          :class="vista === 'usuarios' ? 'text-primary-700' : 'text-slate-500'"
-          :aria-current="vista === 'usuarios' ? 'page' : undefined"
-          @click="cambiarVista('usuarios')"
-        >
-          <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" /><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5" />
-          </svg>
-          Usuarios
-          <span class="h-1 w-8 rounded-full" :class="vista === 'usuarios' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'historial' ? 'bg-[#98c1d9]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
         <button
           type="button"
@@ -1452,7 +1433,7 @@ onUnmounted(() => {
             <circle cx="12" cy="8" r="7" /><path d="M8.21 13.82 7 23m5.8 4 1.19-1.19m7.59-7.59L19 23" />
           </svg>
           Pendientes
-          <span class="h-1 w-8 rounded-full" :class="vista === 'pendientes' ? 'bg-[#3d5a80]' : 'bg-transparent'" aria-hidden="true"></span>
+          <span class="h-1 w-8 rounded-full" :class="vista === 'pendientes' ? 'bg-[#98c1d9]' : 'bg-transparent'" aria-hidden="true"></span>
         </button>
       </div>
     </nav>
