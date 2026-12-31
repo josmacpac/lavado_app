@@ -4,11 +4,6 @@
 
 @layer base {
   :root {
-    --dusk-blue: #3d5a80;
-    --powder-blue: #98c1d9;
-    --light-cyan: #e0fbfc;
-    --burnt-peach: #ee6c4d;
-    --jet-black: #293241;
     /* Escala de espaciado consistente (4, 8, 12, 16, 20, 24 px) */
     --space-1: 0.25rem;
     --space-2: 0.5rem;
@@ -27,8 +22,8 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    /* Fondo niebla: también tiñe el rebote de scroll en móvil. */
-    @apply bg-[#F4F7FA] font-sans text-slate-800 antialiased;
+    /* Fondo suave derivado del color principal (único archivo de paleta: tailwind.config.js) */
+    @apply bg-azul-verdoso/5 font-sans text-morado-profundo antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
@@ -45,22 +40,23 @@
     @apply rounded-[var(--radius-lg)] bg-white p-4 sm:p-5;
   }
   .label {
-    @apply mb-1.5 block text-sm font-semibold text-[#3d5a80]/80;
+    @apply mb-1.5 block text-sm font-semibold text-azul-pizarra/80;
   }
   .input {
-    @apply min-h-[var(--control-h)] w-full rounded-[var(--radius-md)] border-2 border-[#7AACB3] bg-white px-3.5 text-base text-[#293241] transition placeholder:text-slate-400 focus:border-[#3d5a80] focus:outline-none focus:ring-4 focus:ring-[#3d5a80]/20 disabled:bg-[#e0fbfc]/50 disabled:text-slate-400;
+    @apply min-h-[var(--control-h)] w-full rounded-[var(--radius-md)] border-2 border-azul-verdoso bg-white px-3.5 text-base text-morado-profundo transition placeholder:text-morado-profundo/40 focus:border-azul-pizarra focus:outline-none focus:ring-4 focus:ring-azul-pizarra/20 disabled:bg-azul-verdoso/10 disabled:text-morado-profundo/40;
   }
   .btn-primary {
-    @apply inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[#3d5a80] px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-[#293241] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-[var(--radius-md)] bg-azul-verdoso px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-azul-verdoso/90 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[#7AACB3] bg-white px-5 text-base font-bold text-[#3d5a80] transition active:scale-[0.99] hover:bg-[#e8f2f7] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-azul-verdoso bg-white px-5 text-base font-bold text-azul-pizarra transition active:scale-[0.99] hover:bg-azul-verdoso/10 disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-mint {
-    @apply inline-flex min-h-[calc(var(--control-h)-0.25rem)] shrink-0 items-center justify-center rounded-full bg-[#4D6E81] px-4 text-sm font-bold text-white shadow-sm transition active:scale-95 hover:bg-[#3A5566];
+  /* Botón de acento (antes .btn-mint): usa el color secundario como relleno */
+  .btn-acento {
+    @apply inline-flex min-h-[calc(var(--control-h)-0.25rem)] shrink-0 items-center justify-center rounded-full bg-azul-pizarra px-4 text-sm font-bold text-white shadow-sm transition active:scale-95 hover:bg-azul-pizarra/90;
   }
   .icon-btn {
-    @apply grid size-11 shrink-0 place-items-center rounded-full bg-white text-xl font-bold leading-none text-[#293241] transition active:scale-95 hover:bg-[#e0fbfc]/50;
+    @apply grid size-11 shrink-0 place-items-center rounded-full bg-white text-xl font-bold leading-none text-morado-profundo transition active:scale-95 hover:bg-azul-verdoso/10;
   }
 }
 
