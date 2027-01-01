@@ -1,37 +1,61 @@
 /** @type {import('tailwindcss').Config} */
-// Paleta del proyecto (única fuente de verdad para los colores):
-//   azul-verdoso  #7AACB3 · Color principal
-//   azul-pizarra  #4D6E81 · Elementos secundarios
-//   rosa-malva    #CF8DA8 · Acentos y selección
-//   rosa-frambuesa #AA5376 · Acciones destacadas
-//   morado-profundo #3B3758 · Texto y navegación oscura
-const azulVerdoso = '#7AACB3'
-const azulPizarra = '#4D6E81'
-const rosaMalva = '#CF8DA8'
-const rosaFrambuesa = '#AA5376'
-const moradoProfundo = '#3B3758'
+// Colores base en orden (cambia aquí para ajustar toda la aplicación):
+//   color1 = #ef476fff (primero)
+//   color2 = #ffd166ff (segundo)
+//   color3 = #06d6a0ff (tercero)
+//   color4 = #118ab2ff (cuarto)
+//   color5 = #073b4cff (quinto)
+const color1 = '#fc5434'
+const color2 = '#680f38'
+const color3 = '#5884a3'
+const color4 = '#acb9d4'
+const color5 = '#2c3e50'
+
+// Alias semánticos por uso (apuntan a los colores base de arriba).
+// Si cambias cualquier color1..color5, se actualiza automáticamente en toda la app.
+const colorPrincipal = color1
+const colorSecundario = color2
+const colorAcento = color3
+const colorDestacado = color4
+const colorTextoOscuro = color5
 
 export default {
   content: ['./index.html', './src/**/*.{vue,js}'],
   theme: {
     extend: {
       colors: {
-        'azul-verdoso': azulVerdoso,
-        'azul-pizarra': azulPizarra,
-        'rosa-malva': rosaMalva,
-        'rosa-frambuesa': rosaFrambuesa,
-        'morado-profundo': moradoProfundo,
-        // Alias semánticos por uso (fácil de cambiar en un solo lugar)
-        principal: azulVerdoso,
-        secundario: azulPizarra,
-        acento: rosaMalva,
-        destacado: rosaFrambuesa,
-        textoOscuro: moradoProfundo,
-        // Soportes derivados (fondos sutiles, bordes, etc. se logran con opacidad en Tailwind, ej. bg-azul-verdoso/10)
+        // Colores base en orden de inserción
+        'color-1': color1,
+        'color-2': color2,
+        'color-3': color3,
+        'color-4': color4,
+        'color-5': color5,
+
+        // Nombres originales (para que los componentes existentes cambien automáticamente)
+        'azul-verdoso': color1,
+        'azul-pizarra': color2,
+        'rosa-malva': color3,
+        'rosa-frambuesa': color4,
+        'morado-profundo': color5,
+
+        // Nombres de los colores agregados (mantenidos por referencia)
+        'bubblegum-pink': color1,
+        'golden-pollen': color2,
+        'emerald': color3,
+        'ocean-blue': color4,
+        'dark-teal': color5,
+
+        // Alias semánticos
+        principal: colorPrincipal,
+        secundario: colorSecundario,
+        acento: colorAcento,
+        destacado: colorDestacado,
+        textoOscuro: colorTextoOscuro,
+        // Soportes derivados (fondos sutiles, bordes, etc. con opacidad: bg-color-1/10)
       },
       boxShadow: {
-        card: `0 10px 30px -14px rgb(${hexToRgb(azulVerdoso)} / 0.28)`,
-        sheet: `0 -12px 40px -12px rgb(${hexToRgb(moradoProfundo)} / 0.35)`,
+        card: `0 10px 30px -14px rgb(${hexToRgb(colorPrincipal)} / 0.28)`,
+        sheet: `0 -12px 40px -12px rgb(${hexToRgb(colorTextoOscuro)} / 0.35)`,
       },
     },
   },

@@ -1095,7 +1095,7 @@ onUnmounted(() => {
                 <span class="font-medium text-morado-profundo">({{ citasDelDia.length }})</span>
               </p>
             </div>
-            <ul class="space-y-2 bg-azul-verdoso/10-light/60 p-2.5 sm:space-y-2.5 sm:p-3.5">
+            <ul class="space-y-2 bg-azul-verdoso/10 p-2.5 sm:space-y-2.5 sm:p-3.5">
               <li v-for="cita in citasDelDia" :key="cita.id">
                 <button
                   type="button"
@@ -1233,7 +1233,7 @@ onUnmounted(() => {
               @click="cambiarFiltroHistorial('todo')"
             >Ver todo el historial</button>
           </div>
-          <ul v-else class="space-y-2 bg-azul-verdoso/10-light/60 p-2.5 sm:space-y-2.5 sm:p-3">
+          <ul v-else class="space-y-2 bg-azul-verdoso/10 p-2.5 sm:space-y-2.5 sm:p-3">
             <li v-for="s in servicios" :key="s.id">
               <article class="flex items-center gap-3 rounded-[var(--radius-lg)]   bg-white p-3 shadow-sm sm:p-2.5">
                 <div class="w-16 shrink-0 self-start rounded-[var(--radius-md)]   bg-white px-2 py-2 text-center ring-1 ring-azul-pizarra/20">
@@ -1301,7 +1301,7 @@ onUnmounted(() => {
               <input
                 v-model="busquedaPendientes"
                 type="search"
-                class="input min-h-[calc(var(--control-h)-0.25rem)] w-full px-3 text-sm   rounded-[var(--radius-md)] focus:] focus:outline-none"
+                class="input min-h-[calc(var(--control-h)-0.25rem)] w-full px-3 text-sm rounded-[var(--radius-md)] focus:outline-none"
                 placeholder="Buscar pendiente…"
               />
             </div>
@@ -1506,7 +1506,7 @@ onUnmounted(() => {
           <textarea
             v-model="comentarioTicketTexto"
             rows="3"
-            class="w-full min-h-24 rounded-xl   bg-white px-3 py-2 text-morado-profundo focus:] focus:outline-none"
+            class="w-full min-h-24 rounded-xl bg-white px-3 py-2 text-morado-profundo focus:outline-none"
             placeholder="¿Por qué se resuelve este pendiente?…"
             required
           ></textarea>
@@ -1604,7 +1604,7 @@ onUnmounted(() => {
         :aria-label="clienteEditando ? 'Editar cliente' : 'Agregar cliente'"
         class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
-        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10-dark sm:hidden" aria-hidden="true"></div>
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10 sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
           <h2 class="pt-2 text-xl font-bold text-morado-profundo sm:pt-0">{{ clienteEditando ? 'Editar cliente' : 'Agregar cliente' }}</h2>
           <button type="button" class="icon-btn" @click="cerrarModalCliente" aria-label="Cerrar">×</button>
@@ -1644,7 +1644,7 @@ onUnmounted(() => {
         :aria-label="citaEditando ? 'Editar cita' : 'Agregar cita'"
         class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
-        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10-dark sm:hidden" aria-hidden="true"></div>
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10 sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
           <h2 class="pt-2 text-xl font-bold text-morado-profundo sm:pt-0">{{ citaEditando ? 'Editar cita' : 'Agregar cita' }}</h2>
           <button type="button" class="icon-btn" @click="cerrarModalCita" aria-label="Cerrar">×</button>
@@ -1761,7 +1761,7 @@ onUnmounted(() => {
         aria-label="Detalle de la cita"
         class="max-h-[92dvh] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet sm:max-w-md sm:rounded-[var(--radius-lg)] sm:pt-5"
       >
-        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10-dark sm:hidden" aria-hidden="true"></div>
+        <div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-azul-verdoso/10 sm:hidden" aria-hidden="true"></div>
         <div class="mb-4 flex items-start justify-between gap-3">
           <h2 class="pt-2 text-xl font-bold text-morado-profundo sm:pt-0">Detalle de la cita</h2>
           <button type="button" class="icon-btn" @click="cerrarModal" aria-label="Cerrar">×</button>
@@ -1861,7 +1861,7 @@ onUnmounted(() => {
         <button
           v-if="!servicioDeCita && (citaSeleccionada.estado === 'programada' || citaSeleccionada.estado === 'en_curso')"
           type="button"
-          class="mt-4 flex min-h-[var(--control-h)] w-full items-center justify-center rounded-[var(--radius-md)]  -200 bg-white px-4 text-base font-bold text-rosa-frambuesa transition active:scale-[0.99] hover:bg-rosa-frambuesa/10"
+          class="mt-4 flex min-h-[var(--control-h)] w-full items-center justify-center rounded-[var(--radius-md)] bg-white px-4 text-base font-bold text-rosa-frambuesa transition active:scale-[0.99] hover:bg-rosa-frambuesa/10"
           @click="cancelarCita"
         >
           Cancelar esta cita

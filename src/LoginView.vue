@@ -29,12 +29,8 @@ async function submit() {
   <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-azul-verdoso/5 via-azul-verdoso/10 to-white p-4">
     <div class="w-full max-w-sm">
       <div class="mb-6 text-center">
-        <div class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-azul-verdoso to-azul-pizarra text-white shadow-card">
-          <svg class="size-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2.7s6.5 6.9 6.5 11.1a6.5 6.5 0 1 1-13 0C5.5 9.6 12 2.7 12 2.7Z" />
-          </svg>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-morado-profundo">Lavado de Autos</h1>
+        
+        <h1 class="text-2xl font-bold tracking-tight text-morado-profundo">CasaLog</h1>
         <p class="mt-1 text-sm text-morado-profundo/60">Inicia sesión para continuar</p>
       </div>
 
